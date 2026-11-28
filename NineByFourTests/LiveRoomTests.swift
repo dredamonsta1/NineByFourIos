@@ -133,3 +133,118 @@ extension StubServerSuites {
         }
     }
 }
+
+// MARK: - Phase 2: hosting and speaking
+
+struct CreateRoomBodyTests {
+    @Test func needsATitleAndTrimsBoth() {
+        #expect(CreateRoomBody.make(title: "   ", description: "x") == nil)
+        let body = CreateRoomBody.make(title: "  Friday listening party ", description: "  ")
+        #expect(body?.title == "Friday listening party")
+        #expect(body?.description == nil)
+    }
+
+    @Test func capsLengths() {
+        let body = CreateRoomBody.make(title: String(repeating: "t", count: 150),
+                                       description: String(repeating: "d", count: 400))
+        #expect(body?.title.count == 100)
+        #expect(body?.description?.count == 300)
+    }
+
+    @Test func hostingEndpointsMatchTheBackend() {
+        #expect(APIEndpoint.createRoom.path == "/rooms")
+        #expect(APIEndpoint.promoteInRoom(roomId: 8, userId: 12).path == "/rooms/8/promote/12")
+        #expect(APIEndpoint.demoteInRoom(roomId: 8, userId: 12).path == "/rooms/8/demote/12")
+        #expect(APIEndpoint.endRoom(roomId: 8).path == "/rooms/8/end")
+        for endpoint in [APIEndpoint.createRoom, .promoteInRoom(roomId: 8, userId: 12),
+                         .demoteInRoom(roomId: 8, userId: 12), .endRoom(roomId: 8)] {
+            #expect(endpoint.method == .POST)
+            #expect(endpoint.requiresAuth)
+        }
+    }
+}
+
+@MainActor
+struct SpeakingRoleTests {
+    @Test func aListenerCantSpeak() {
+        let session = LiveRoomSession()
+        session.applyMyRole("listener", canPublish: false)
+        #expect(!session.canSpeak)
+        #expect(!session.isHost)
+    }
+
+    @Test func theHostCanAlwaysSpeak() {
+        let session = LiveRoomSession()
+        session.applyMyRole("host", canPublish: true)
+        #expect(session.canSpeak)
+        #expect(session.isHost)
+        #expect(!session.justPromoted)
+    }
+
+    @Test func aPromotionUnlocksTheMicAndSaysSo() {
+        let session = LiveRoomSession()
+        session.applyMyRole("listener", canPublish: false)
+        session.applyMyRole("speaker", canPublish: true)
+        #expect(session.canSpeak)
+        #expect(session.justPromoted)
+        #expect(!session.myHandUp)
+    }
+
+    @Test func movingBackToTheAudienceTurnsTheControlsOff() {
+        let session = LiveRoomSession()
+        session.applyMyRole("speaker", canPublish: true)
+        session.applyMyRole("listener", canPublish: false)
+        #expect(!session.canSpeak)
+        #expect(!session.micOn)
+        #expect(!session.cameraOn)
+        #expect(!session.justPromoted)
+    }
+}
+
+extension StubServerSuites {
+    @MainActor
+    @Suite(.serialized)
+    struct HostControlTests {
+        init() {
+            URLProtocol.registerClass(StubURLProtocol.self)
+            StubURLProtocol.reset()
+            KeychainHelper.shared.saveToken("test-token")
+        }
+
+        private let listener = RoomPerson(id: "12", userId: 12, name: "paperhand", role: "listener",
+                                          isSpeaking: false, video: nil, isMe: false)
+
+        @Test func onlyTheHostCanPromoteOrEnd() async {
+            let session = LiveRoomSession()
+            session.applyMyRole("listener", canPublish: false)
+            await session.promote(listener)
+            await session.endForEveryone()
+            #expect(StubURLProtocol.calls.isEmpty)
+        }
+
+        @Test func createsARoomWithTheTrimmedTitle() async throws {
+            StubURLProtocol.stub("POST", "/rooms", status: 201, body: #"""
+            {"room_id":9,"title":"Friday listening party","status":"live","host_username":"andrew3","token":"x"}
+            """#)
+            let body = try #require(CreateRoomBody.make(title: " Friday listening party ", description: ""))
+            let room: LiveRoom = try await APIClient.shared.request(endpoint: .createRoom, body: body)
+
+            #expect(room.roomId == 9)
+            let sent = try #require(StubURLProtocol.requests.last?.httpBodyStream.map(readAll) ?? StubURLProtocol.requests.last?.httpBody)
+            let json = try #require(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+            #expect(json["title"] as? String == "Friday listening party")
+        }
+
+        private func readAll(_ stream: InputStream) -> Data {
+            stream.open(); defer { stream.close() }
+            var data = Data()
+            var buffer = [UInt8](repeating: 0, count: 1024)
+            while stream.hasBytesAvailable {
+                let n = stream.read(&buffer, maxLength: buffer.count)
+                if n <= 0 { break }
+                data.append(buffer, count: n)
+            }
+            return data
+        }
+    }
+}

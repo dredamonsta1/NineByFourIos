@@ -22,8 +22,12 @@ struct RoomChatLine: Identifiable, Equatable {
     let isMe: Bool
 }
 
-/// A joined live room (Phase 1: listen, watch, chat, raise a hand). Wraps a
-/// LiveKit `Room` and turns its callbacks into plain state for SwiftUI.
+/// A joined live room. Wraps a LiveKit `Room` and turns its callbacks into
+/// plain state for SwiftUI.
+///
+/// Phase 1: listen, watch, chat, raise a hand. Phase 2: speak (mic and
+/// camera) when you're the host or the host has promoted you, and the host's
+/// controls: promote, move back to the audience, end the room.
 ///
 /// Interoperates with the web room: same LiveKit room, same data-message
 /// JSON (RoomMessage). Listeners can't publish audio or video (the backend's
@@ -45,8 +49,19 @@ final class LiveRoomSession {
     private(set) var chat: [RoomChatLine] = []
     private(set) var handsUp: Set<String> = []
     private(set) var myHandUp = false
-    /// The host promoted us. Speaking from the phone comes in Phase 2.
-    private(set) var invitedToSpeak = false
+    /// Our role from the token metadata: "host", "speaker" or "listener".
+    private(set) var myRole = "listener"
+    /// Publishing rights, from LiveKit: the host always, a speaker once
+    /// promoted. Gone again if the host moves us back to the audience.
+    private(set) var canSpeak = false
+    private(set) var micOn = false
+    private(set) var cameraOn = false
+    /// Shown after a promotion, until you first turn the mic on.
+    private(set) var justPromoted = false
+    /// The last mic or camera problem (most often: permission denied).
+    private(set) var mediaError: String?
+
+    var isHost: Bool { myRole == "host" }
     private(set) var blockedUserIds: Set<Int> = []
 
     private let room = Room()
@@ -61,7 +76,12 @@ final class LiveRoomSession {
         chat = []
         handsUp = []
         myHandUp = false
-        invitedToSpeak = false
+        myRole = "listener"
+        canSpeak = false
+        micOn = false
+        cameraOn = false
+        justPromoted = false
+        mediaError = nil
 
         await loadBlockedUsers()
 
@@ -83,8 +103,73 @@ final class LiveRoomSession {
         }
     }
 
+    // MARK: - Speaking (Phase 2)
+
+    func toggleMic() async {
+        guard canSpeak else { return }
+        let next = !micOn
+        do {
+            try await room.localParticipant.setMicrophone(enabled: next)
+            micOn = next
+            if next { justPromoted = false }
+            mediaError = nil
+        } catch {
+            mediaError = "Couldn't turn on the microphone. Allow StanBox to use it in Settings → Privacy → Microphone."
+        }
+    }
+
+    func toggleCamera() async {
+        guard canSpeak else { return }
+        let next = !cameraOn
+        do {
+            try await room.localParticipant.setCamera(enabled: next)
+            cameraOn = next
+            mediaError = nil
+            refresh()
+        } catch {
+            mediaError = "Couldn't turn on the camera. Allow StanBox to use it in Settings → Privacy → Camera."
+        }
+    }
+
+    // MARK: - Host controls (Phase 2)
+
+    /// Bring a listener on stage (approving a raised hand, or inviting them).
+    func promote(_ person: RoomPerson) async {
+        guard isHost, let roomId = liveRoom?.roomId, let userId = person.userId else { return }
+        do {
+            try await APIClient.shared.requestVoid(endpoint: .promoteInRoom(roomId: roomId, userId: userId))
+            handsUp.remove(person.id)
+            await send(.handApproved(identity: person.id))
+        } catch {
+            mediaError = "Couldn't bring \(person.name) on stage. Try again."
+        }
+    }
+
+    /// Move a speaker back to the audience. LiveKit drops their mic and camera.
+    func demote(_ person: RoomPerson) async {
+        guard isHost, let roomId = liveRoom?.roomId, let userId = person.userId else { return }
+        do {
+            try await APIClient.shared.requestVoid(endpoint: .demoteInRoom(roomId: roomId, userId: userId))
+        } catch {
+            mediaError = "Couldn't move \(person.name) to the audience. Try again."
+        }
+    }
+
+    /// Ends the room for everyone: marked ended on StanBox, closed on LiveKit.
+    func endForEveryone() async {
+        guard isHost, let roomId = liveRoom?.roomId else { return }
+        try? await APIClient.shared.requestVoid(endpoint: .endRoom(roomId: roomId))
+        await leave()
+    }
+
     func leave() async {
         if myHandUp { await send(.lowerHand) }
+        if micOn || cameraOn {
+            _ = try? await room.localParticipant.setMicrophone(enabled: false)
+            _ = try? await room.localParticipant.setCamera(enabled: false)
+            micOn = false
+            cameraOn = false
+        }
         await room.disconnect()
         if let bridge = delegateBridge { room.remove(delegate: bridge) }
         delegateBridge = nil
@@ -119,7 +204,7 @@ final class LiveRoomSession {
         var people: [RoomPerson] = []
         let local = room.localParticipant
         let localMeta = RoomParticipantMeta.parse(local.metadata)
-        if localMeta.role == "speaker" { invitedToSpeak = true }
+        applyMyRole(localMeta.role, canPublish: local.permissions.canPublish)
         people.append(person(local, meta: localMeta, isMe: true))
 
         for participant in room.remoteParticipants.values {
@@ -153,7 +238,6 @@ final class LiveRoomSession {
         case .handApproved(let target):
             if target == room.localParticipant.identity?.stringValue {
                 myHandUp = false
-                invitedToSpeak = true
             }
             handsUp.remove(target)
         case .handDenied(let target):
@@ -164,6 +248,24 @@ final class LiveRoomSession {
 
     func disconnected(_ reason: String?) {
         if phase == .connected { phase = .ended(reason ?? "The room has ended.") }
+    }
+
+    /// Applies a role or permission change for us: promoted (show the mic),
+    /// or moved back to the audience (LiveKit has already dropped our tracks,
+    /// so the controls follow).
+    func applyMyRole(_ role: String, canPublish: Bool) {
+        let couldSpeak = canSpeak
+        myRole = role
+        canSpeak = canPublish || role == "host"
+        if canSpeak && !couldSpeak && role != "host" {
+            justPromoted = true
+            myHandUp = false
+        }
+        if !canSpeak {
+            micOn = false
+            cameraOn = false
+            justPromoted = false
+        }
     }
 
     // MARK: - Private
@@ -228,6 +330,11 @@ final class RoomDelegateBridge: NSObject, RoomDelegate, @unchecked Sendable {
     nonisolated func room(_ room: Room, participant: RemoteParticipant, didSubscribeTrack publication: RemoteTrackPublication) { refresh() }
     nonisolated func room(_ room: Room, participant: RemoteParticipant, didUnsubscribeTrack publication: RemoteTrackPublication) { refresh() }
     nonisolated func room(_ room: Room, participant: Participant, trackPublication: TrackPublication, didUpdateIsMuted isMuted: Bool) { refresh() }
+    nonisolated func room(_ room: Room, participant: Participant, didUpdatePermissions permissions: ParticipantPermissions) { refresh() }
+    nonisolated func room(_ room: Room, participant: LocalParticipant, didPublishTrack publication: LocalTrackPublication) { refresh() }
+    nonisolated func room(_ room: Room, participant: LocalParticipant, didUnpublishTrack publication: LocalTrackPublication) { refresh() }
+    nonisolated func room(_ room: Room, participant: RemoteParticipant, didPublishTrack publication: RemoteTrackPublication) { refresh() }
+    nonisolated func room(_ room: Room, participant: RemoteParticipant, didUnpublishTrack publication: RemoteTrackPublication) { refresh() }
 
     nonisolated func room(_ room: Room, participant: RemoteParticipant?, didReceiveData data: Data, forTopic topic: String, encryptionType: EncryptionType) {
         let identity = participant?.identity?.stringValue

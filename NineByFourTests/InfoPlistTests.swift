@@ -22,8 +22,9 @@ struct InfoPlistTests {
 
     @Test func stillHasTheGeneratedKeys() {
         #expect(info["CFBundleDisplayName"] as? String == "StanBox")
-        #expect(info["NSMicrophoneUsageDescription"] != nil)
-        #expect(info["NSCameraUsageDescription"] != nil)
+        // Live rooms (Phase 2) use both; the prompts must say so.
+        #expect((info["NSMicrophoneUsageDescription"] as? String)?.contains("live room") == true)
+        #expect((info["NSCameraUsageDescription"] as? String)?.contains("live in a room") == true)
         #expect(info["ITSAppUsesNonExemptEncryption"] as? Bool == false)
     }
 }

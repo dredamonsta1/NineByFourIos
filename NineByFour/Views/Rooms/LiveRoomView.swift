@@ -1,9 +1,11 @@
 import SwiftUI
 import LiveKit
 
-/// A live room, full screen. Phase 1: listen to and watch the people on
-/// stage, chat, raise a hand. Every other person has a menu to report or
-/// block them (Guideline 1.2: live content between users needs both).
+/// A live room, full screen. Everyone can listen, watch, chat and raise a
+/// hand; the host and anyone they bring on stage can talk and show their
+/// camera. The host can bring people on stage, move them back, and end the
+/// room. Every other person has a menu to report or block them (Guideline
+/// 1.2: live content between users needs both).
 struct LiveRoomView: View {
     let room: LiveRoom
 
@@ -14,6 +16,7 @@ struct LiveRoomView: View {
     @State private var chatText = ""
     @State private var reportTarget: RoomPerson?
     @State private var blockTarget: RoomPerson?
+    @State private var confirmEnd = false
 
     var body: some View {
         NavigationStack {
@@ -23,8 +26,13 @@ struct LiveRoomView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Leave") { Task { await leave() } }
-                        .foregroundStyle(Color.Theme.error)
+                    if session.isHost {
+                        Button("End") { confirmEnd = true }
+                            .foregroundStyle(Color.Theme.error)
+                    } else {
+                        Button("Leave") { Task { await leave() } }
+                            .foregroundStyle(Color.Theme.error)
+                    }
                 }
                 ToolbarItem(placement: .principal) { LiveChip() }
             }
@@ -51,6 +59,16 @@ struct LiveRoomView: View {
             }
         } message: {
             Text("You won't see or hear them in rooms, and they're blocked across StanBox.")
+        }
+        .confirmationDialog("End the room for everyone?", isPresented: $confirmEnd, titleVisibility: .visible) {
+            Button("End room", role: .destructive) {
+                Task {
+                    await session.endForEveryone()
+                    dismiss()
+                }
+            }
+        } message: {
+            Text("Everyone in the room will be disconnected.")
         }
     }
 
@@ -80,7 +98,9 @@ struct LiveRoomView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header
-                    if session.invitedToSpeak { speakBanner }
+                    if session.justPromoted { promotedBanner }
+                    if let error = session.mediaError { errorBanner(error) }
+                    if session.isHost && !session.handsUp.isEmpty { handsBanner }
                     section("On stage (\(session.stage.count))") {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                             ForEach(session.stage) { person in
@@ -118,13 +138,26 @@ struct LiveRoomView: View {
         }
     }
 
-    private var speakBanner: some View {
-        Text("The host invited you to speak. Speaking from the app is coming soon. Join from onstanbox.com to take the mic.")
+    private var promotedBanner: some View {
+        banner("You're on stage. Tap the mic to talk, or the camera to be seen.", tint: Color.Theme.contrast)
+    }
+
+    private var handsBanner: some View {
+        let count = session.handsUp.count
+        return banner("\(count) \(count == 1 ? "hand" : "hands") raised. Long-press someone to bring them on stage.", tint: Color.Theme.accent)
+    }
+
+    private func errorBanner(_ text: String) -> some View {
+        banner(text, tint: Color.Theme.error)
+    }
+
+    private func banner(_ text: String, tint: Color) -> some View {
+        Text(text)
             .font(.footnote)
             .foregroundStyle(Color.Theme.textPrimary)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.Theme.accent.opacity(0.2))
+            .background(tint.opacity(0.2))
             .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
@@ -146,17 +179,24 @@ struct LiveRoomView: View {
 
     private var controls: some View {
         HStack(spacing: 10) {
-            Button {
-                Task { await session.toggleHand() }
-            } label: {
-                Image(systemName: session.myHandUp ? "hand.raised.fill" : "hand.raised")
-                    .font(.title3)
-                    .foregroundStyle(session.myHandUp ? Color.Theme.contrast : Color.Theme.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .background(Color.Theme.bgCard)
-                    .clipShape(Circle())
+            if session.canSpeak {
+                circleButton(session.micOn ? "mic.fill" : "mic.slash.fill",
+                             active: session.micOn,
+                             label: session.micOn ? "Mute your mic" : "Turn on your mic") {
+                    Task { await session.toggleMic() }
+                }
+                circleButton(session.cameraOn ? "video.fill" : "video.slash.fill",
+                             active: session.cameraOn,
+                             label: session.cameraOn ? "Turn off your camera" : "Turn on your camera") {
+                    Task { await session.toggleCamera() }
+                }
+            } else {
+                circleButton(session.myHandUp ? "hand.raised.fill" : "hand.raised",
+                             active: session.myHandUp,
+                             label: session.myHandUp ? "Lower your hand" : "Raise your hand") {
+                    Task { await session.toggleHand() }
+                }
             }
-            .accessibilityLabel(session.myHandUp ? "Lower your hand" : "Raise your hand")
 
             TextField("Message the room", text: $chatText)
                 .textFieldStyle(.plain)
@@ -182,8 +222,34 @@ struct LiveRoomView: View {
         .background(Color.Theme.bgCard)
     }
 
+    private func circleButton(_ icon: String, active: Bool, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(active ? Color.Theme.bgBase : Color.Theme.textPrimary)
+                .frame(width: 44, height: 44)
+                .background(active ? Color.Theme.contrast : Color.Theme.bgInput)
+                .clipShape(Circle())
+        }
+        .accessibilityLabel(label)
+    }
+
     @ViewBuilder
     private func personMenu(_ person: RoomPerson) -> some View {
+        if session.isHost, !person.isMe, person.userId != nil {
+            if person.isOnStage {
+                if person.role != "host" {
+                    Button { Task { await session.demote(person) } } label: {
+                        Label("Move to audience", systemImage: "arrow.down.circle")
+                    }
+                }
+            } else {
+                Button { Task { await session.promote(person) } } label: {
+                    Label(session.handsUp.contains(person.id) ? "Approve raised hand" : "Bring on stage",
+                          systemImage: "arrow.up.circle")
+                }
+            }
+        }
         if !person.isMe, person.userId != nil {
             Button { reportTarget = person } label: { Label("Report \(person.name)", systemImage: "flag") }
             Button(role: .destructive) { blockTarget = person } label: { Label("Block \(person.name)", systemImage: "hand.raised.slash") }
