@@ -31,6 +31,11 @@ nonisolated enum APIEndpoint: Sendable {
     /// Live rooms (GET /rooms) and joining one (POST /rooms/:id/token).
     case liveRooms
     case roomToken(roomId: Int)
+    /// Hosting (Phase 2): create, promote/demote a speaker, end.
+    case createRoom
+    case promoteInRoom(roomId: Int, userId: Int)
+    case demoteInRoom(roomId: Int, userId: Int)
+    case endRoom(roomId: Int)
 
     // MARK: - Live recordings (Internet Archive bootlegs)
     case liveRecordings(artistId: Int)
@@ -123,6 +128,10 @@ nonisolated enum APIEndpoint: Sendable {
         case .artistSample(let artistId): return "/artists/\(artistId)/preview"
         case .liveRooms: return "/rooms"
         case .roomToken(let roomId): return "/rooms/\(roomId)/token"
+        case .createRoom: return "/rooms"
+        case .promoteInRoom(let roomId, let userId): return "/rooms/\(roomId)/promote/\(userId)"
+        case .demoteInRoom(let roomId, let userId): return "/rooms/\(roomId)/demote/\(userId)"
+        case .endRoom(let roomId): return "/rooms/\(roomId)/end"
         case .liveRecordings(let artistId):
             return "/live-recordings?artist_id=\(artistId)&limit=50"
         case .liveRecordingTracks(let recordingId):
@@ -218,7 +227,7 @@ nonisolated enum APIEndpoint: Sendable {
              .createConversation, .sendMessage,
              .waitlistJoin, .waitlistVerify, .createEvent,
              .blockUser, .reportContent, .musicPersonality,
-             .roomToken:
+             .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom:
             return .POST
 
         case .markConversationRead, .musicPersonalityVisibility:
