@@ -19,13 +19,26 @@ final class FeedViewModel {
     var isMusicVideo = false
     var isPostingVideo = false
 
+    /// Asks for album drops (Story 49). The server leaves them out unless
+    /// asked, because builds before this one can't decode them.
+    static let includeAlbums = [URLQueryItem(name: "include", value: "album")]
+
+    /// Loads the feed: GET /feed signed in, GET /feed/public signed out (bot
+    /// posts and album drops; fans' posts stay behind sign-in). Catalog new
+    /// releases are merged in as posts. If they fail to load, the feed still
+    /// shows; they're extra.
     @MainActor
-    func loadFeed() async {
+    func loadFeed(signedIn: Bool = true) async {
         isLoading = true
         errorMessage = nil
 
         do {
-            posts = try await APIClient.shared.request(endpoint: .feed)
+            async let releases = Self.fetchNewReleases()
+            let feed: LossyArray<FeedPost> = try await APIClient.shared.request(
+                endpoint: signedIn ? .feed : .publicFeed,
+                queryItems: Self.includeAlbums
+            )
+            posts = FeedMerge.mergeReleases(into: feed.elements, releases: await releases)
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {
@@ -33,6 +46,11 @@ final class FeedViewModel {
         }
 
         isLoading = false
+    }
+
+    private static func fetchNewReleases() async -> [NewRelease] {
+        let rows: LossyArray<NewRelease>? = try? await APIClient.shared.request(endpoint: .newReleases)
+        return rows?.elements ?? []
     }
 
     @MainActor
@@ -131,7 +149,9 @@ final class FeedViewModel {
     func deletePost(type: String, id: Int) async {
         do {
             try await APIClient.shared.requestVoid(endpoint: .deleteFeedPost(type: type, id: id))
-            posts.removeAll { $0.id == id }
+            // Ids are per type, so match both, or a release or album post
+            // that happens to share the id disappears too.
+            posts.removeAll { $0.id == id && $0.postType.rawValue == type }
         } catch {
             errorMessage = "Failed to delete post."
         }
