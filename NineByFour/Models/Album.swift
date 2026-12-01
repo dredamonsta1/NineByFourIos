@@ -156,3 +156,15 @@ struct AlbumPreviewResponse: Codable, Sendable {
         case format
     }
 }
+
+extension Album {
+    /// For views that have an album's basics from somewhere other than an
+    /// album response, e.g. a feed post (Story 49), and need the preview or
+    /// sample buttons that take an Album.
+    init(albumId: Int, artistId: Int?, albumName: String, albumImageUrl: String?) {
+        self.albumId = albumId
+        self.artistId = artistId
+        self.albumName = albumName
+        self.albumImageUrl = albumImageUrl
+    }
+}

@@ -5,13 +5,23 @@ struct FeedTab: View {
     @State private var viewModel = FeedViewModel()
     @State private var showPostCreator = false
     @State private var selectedProfileUserId: Int?
+    @State private var selectedArtistId: Int?
+    /// Which feed is on screen, so switching tabs doesn't refetch it but
+    /// signing in or out does.
+    @State private var loadedSignedIn: Bool?
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.Theme.bgBase.ignoresSafeArea()
 
-                if !authManager.isAuthenticated {
+                if viewModel.isLoading && viewModel.posts.isEmpty {
+                    LoadingStateView()
+                } else if let error = viewModel.errorMessage, viewModel.posts.isEmpty {
+                    ErrorStateView(message: error) {
+                        Task { await reload() }
+                    }
+                } else if !isSignedIn && viewModel.posts.isEmpty {
                     VStack(spacing: 12) {
                         Image(systemName: "lock.fill")
                             .font(.system(size: 36))
@@ -19,21 +29,32 @@ struct FeedTab: View {
                         Text("Login to view your feed")
                             .foregroundStyle(Color.Theme.textSecondary)
                     }
-                } else if viewModel.isLoading && viewModel.posts.isEmpty {
-                    LoadingStateView()
-                } else if let error = viewModel.errorMessage, viewModel.posts.isEmpty {
-                    ErrorStateView(message: error) {
-                        Task { await viewModel.loadFeed() }
-                    }
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 12) {
-                            FeedComposerBar(user: authManager.currentUser) {
-                                showPostCreator = true
+                            if isSignedIn {
+                                FeedComposerBar(user: authManager.currentUser) {
+                                    showPostCreator = true
+                                }
+                                .padding(.top, 8)
+                            } else {
+                                // Signed out: the public feed (StanBox news,
+                                // album drops, new releases). Fans' posts stay
+                                // behind sign-in, as on the web.
+                                Text("StanBox news, drops and new releases. Log in to see what fans are posting.")
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.Theme.textSecondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.top, 8)
                             }
-                            .padding(.top, 8)
 
-                            ForEach(viewModel.posts) { post in
+                            ForEach(viewModel.posts, id: \.feedKey) { post in
+                                switch post.postType {
+                                case .album:
+                                    AlbumDropCard(post: post) { selectedArtistId = $0 }
+                                case .release:
+                                    ReleasePostCard(post: post) { selectedArtistId = $0 }
+                                default:
                                 FeedPostCard(
                                     post: post,
                                     currentUserId: authManager.currentUser?.id,
@@ -52,13 +73,14 @@ struct FeedTab: View {
                                         viewModel.removePosts(byUserId: userId)
                                     }
                                 )
+                                }
                             }
                         }
                         .padding(.horizontal, 16)
                         .padding(.bottom, 16)
                     }
                     .refreshable {
-                        await viewModel.loadFeed()
+                        await reload()
                     }
                 }
             }
@@ -96,13 +118,32 @@ struct FeedTab: View {
             )) { item in
                 UserProfileView(userId: item.userId)
             }
+            .sheet(item: Binding(
+                get: { selectedArtistId.map { ArtistSheetItem(artistId: $0) } },
+                set: { selectedArtistId = $0?.artistId }
+            )) { item in
+                ArtistDetailSheet(artistId: item.artistId)
+            }
         }
-        .task {
-            if authManager.isAuthenticated && viewModel.posts.isEmpty {
-                await viewModel.loadFeed()
+        .task(id: isSignedIn) {
+            if viewModel.posts.isEmpty || loadedSignedIn != isSignedIn {
+                await reload()
             }
         }
     }
+
+    private var isSignedIn: Bool { authManager.isAuthenticated }
+
+    private func reload() async {
+        let signedIn = isSignedIn
+        await viewModel.loadFeed(signedIn: signedIn)
+        loadedSignedIn = signedIn
+    }
+}
+
+private struct ArtistSheetItem: Identifiable {
+    let artistId: Int
+    var id: Int { artistId }
 }
 
 private struct ProfileSheetItem: Identifiable {

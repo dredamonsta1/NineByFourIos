@@ -5,6 +5,12 @@ enum PostType: String, Codable, Sendable {
     case image
     case video
     case music
+    /// An artist's album drop (Story 49). Only sent when the feed is fetched
+    /// with include=album.
+    case album
+    /// A catalog new release. Never sent by the API: the app merges these in
+    /// from GET /albums/new-releases (see FeedMerge).
+    case release
 }
 
 struct FeedPost: Codable, Identifiable, Sendable {
@@ -38,6 +44,22 @@ struct FeedPost: Codable, Identifiable, Sendable {
     var verifiedCount: Int?
     var disputedCount: Int?
 
+    // Album drop + release fields (Story 49)
+    var albumId: Int?
+    var albumName: String?
+    var albumImageUrl: String?
+    var releaseType: String?
+    var releaseDate: String?
+    var artistId: Int?
+    var artistName: String?
+    var artistImageUrl: String?
+    /// The artist is in the viewer's Top 20; the server pins these on top.
+    var isFanDrop: Bool?
+
+    /// Post ids are per type (a text post and an image post can share one),
+    /// and album/release ids are album ids, so lists key on type + id.
+    var feedKey: String { "\(postType.rawValue)-\(id)" }
+
     enum CodingKeys: String, CodingKey {
         case id
         case userId = "user_id"
@@ -61,5 +83,14 @@ struct FeedPost: Codable, Identifiable, Sendable {
         case agentId = "agent_id"
         case verifiedCount = "verified_count"
         case disputedCount = "disputed_count"
+        case albumId = "album_id"
+        case albumName = "album_name"
+        case albumImageUrl = "album_image_url"
+        case releaseType = "release_type"
+        case releaseDate = "release_date"
+        case artistId = "artist_id"
+        case artistName = "artist_name"
+        case artistImageUrl = "artist_image_url"
+        case isFanDrop = "is_fan_drop"
     }
 }

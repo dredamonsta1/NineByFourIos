@@ -26,6 +26,8 @@ nonisolated enum APIEndpoint: Sendable {
     // MARK: - Albums (Pillar B commerce)
     case albumStream(id: Int)
     case albumPreview(id: Int)
+    /// Landing/feed new releases (Story 49): drops first, then catalog.
+    case newReleases
     /// Apple Music's 30s clip for an album (GET /artists/:id/preview?album=&provider=apple).
     case artistSample(artistId: Int)
     /// Live rooms (GET /rooms) and joining one (POST /rooms/:id/token).
@@ -43,6 +45,8 @@ nonisolated enum APIEndpoint: Sendable {
 
     // MARK: - Feed
     case feed
+    /// Bot posts (and, with include=album, album drops) for signed-out users.
+    case publicFeed
     case feedText
     case feedImage
     case feedVideo
@@ -125,6 +129,7 @@ nonisolated enum APIEndpoint: Sendable {
         // Albums
         case .albumStream(let id): return "/albums/\(id)/stream"
         case .albumPreview(let id): return "/albums/\(id)/preview"
+        case .newReleases: return "/albums/new-releases"
         case .artistSample(let artistId): return "/artists/\(artistId)/preview"
         case .liveRooms: return "/rooms"
         case .roomToken(let roomId): return "/rooms/\(roomId)/token"
@@ -139,6 +144,7 @@ nonisolated enum APIEndpoint: Sendable {
 
         // Feed
         case .feed: return "/feed"
+        case .publicFeed: return "/feed/public"
         case .feedText: return "/feed/text"
         case .feedImage: return "/feed/image"
         case .feedVideo: return "/feed/video"
@@ -201,7 +207,8 @@ nonisolated enum APIEndpoint: Sendable {
     var requiresAuth: Bool {
         switch self {
         case .requestCode, .verifyCode, .waitlistJoin, .waitlistVerify,
-             .albumPreview, .artistSample, .liveRecordings, .liveRecordingTracks, .videos:
+             .albumPreview, .artistSample, .liveRecordings, .liveRecordingTracks, .videos,
+             .publicFeed, .newReleases:
             return false
         default:
             return true

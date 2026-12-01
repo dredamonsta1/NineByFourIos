@@ -180,6 +180,9 @@ struct FeedPostCard: View {
 
             case .music:
                 MusicPostContent(post: post)
+            case .album, .release:
+                // FeedTab renders these with AlbumDropCard / ReleasePostCard.
+                EmptyView()
             }
 
             // Verdict badges
