@@ -8,9 +8,6 @@ enum PostType: String, Codable, Sendable {
     /// An artist's album drop (Story 49). Only sent when the feed is fetched
     /// with include=album.
     case album
-    /// A catalog new release. Never sent by the API: the app merges these in
-    /// from GET /albums/new-releases (see FeedMerge).
-    case release
 }
 
 struct FeedPost: Codable, Identifiable, Sendable {
@@ -44,7 +41,7 @@ struct FeedPost: Codable, Identifiable, Sendable {
     var verifiedCount: Int?
     var disputedCount: Int?
 
-    // Album drop + release fields (Story 49)
+    // Album drop fields (Story 49)
     var albumId: Int?
     var albumName: String?
     var albumImageUrl: String?
@@ -71,7 +68,7 @@ struct FeedPost: Codable, Identifiable, Sendable {
     var lyricVoted: Bool?
 
     /// Post ids are per type (a text post and an image post can share one),
-    /// and album/release ids are album ids, so lists key on type + id.
+    /// and album post ids are album ids, so lists key on type + id.
     var feedKey: String { "\(postType.rawValue)-\(id)" }
 
     enum CodingKeys: String, CodingKey {

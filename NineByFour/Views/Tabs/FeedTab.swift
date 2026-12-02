@@ -51,12 +51,14 @@ struct FeedTab: View {
                                     .padding(.top, 8)
                             }
 
+                            // New releases: one strip that scrolls away with
+                            // the posts, instead of a post per release.
+                            NewReleasesStrip(releases: viewModel.newReleases) { selectedArtistId = $0 }
+
                             ForEach(viewModel.posts, id: \.feedKey) { post in
                                 switch post.postType {
                                 case .album:
                                     AlbumDropCard(post: post) { selectedArtistId = $0 }
-                                case .release:
-                                    ReleasePostCard(post: post) { selectedArtistId = $0 }
                                 default:
                                 FeedPostCard(
                                     post: post,

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NineByFour
 
-// Story 49: album drops and new releases in the feed.
+// Story 49: album drops in the feed, and the new releases strip above it.
 
 /// GET /feed/public?include=album, trimmed (production, 2026-12-01), plus an
 /// album drop row. No artist had dropped yet, so the album row's keys are
@@ -79,70 +79,27 @@ struct AlbumDropDecodingTests {
 }
 
 @MainActor
-struct FeedMergeTests {
-    private let utc: Calendar = {
+struct NewReleaseDateTests {
+    private let newYork: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "America/New_York")!
         return c
     }()
 
-    private func post(_ id: Int, _ iso: String, type: PostType = .text, fan: Bool? = nil, albumId: Int? = nil) -> FeedPost {
-        var p = FeedPost(id: id, userId: 1, postType: type, createdAt: iso)
-        p.isFanDrop = fan
-        p.albumId = albumId
-        return p
-    }
-
-    private func release(_ albumId: Int, _ day: String, onStanbox: Bool = false) throws -> NewRelease {
-        try JSONDecoder().decode(NewRelease.self, from: Data(#"""
-        {"album_id":\#(albumId),"album_name":"Album \#(albumId)","artist_id":3,"artist_name":"Kanye West",
-         "release_type":"album","release_date":"\#(day)T00:00:00.000Z","on_stanbox":\#(onStanbox)}
-        """#.utf8))
-    }
-
-    private func keys(_ feed: [FeedPost]) -> [String] { feed.map(\.feedKey) }
-
-    @Test func goesInByReleaseDayWithoutResortingTheFeed() throws {
-        let feed = [post(1, "2026-11-30T17:00:00Z"), post(2, "2026-11-25T17:00:00Z")]
-        let out = FeedMerge.mergeReleases(into: feed, releases: [try release(10, "2026-11-27")], calendar: utc)
-        #expect(keys(out) == ["text-1", "release-10", "text-2"])
-    }
-
-    @Test func keepsAFansPinnedDropsOnTop() throws {
-        let pinned = post(7, "2026-11-20T17:00:00Z", type: .album, fan: true, albumId: 7)
-        let out = FeedMerge.mergeReleases(
-            into: [pinned, post(1, "2026-11-28T17:00:00Z")],
-            releases: [try release(10, "2026-11-29")],
-            calendar: utc
-        )
-        #expect(keys(out) == ["album-7", "release-10", "text-1"])
-    }
-
-    @Test func leavesOutStanboxDropsAlreadyInTheFeed() throws {
-        let drop = post(7, "2026-11-29T17:00:00Z", type: .album, albumId: 7)
-        let out = FeedMerge.mergeReleases(
-            into: [drop],
-            releases: [try release(7, "2026-11-29", onStanbox: true), try release(8, "2026-11-29")],
-            calendar: utc
-        )
-        #expect(keys(out).filter { $0.hasPrefix("release") } == ["release-8"])
-    }
-
-    @Test func addsAtMostFifteenKeepingTheAPIsOrder() throws {
-        let many = try (0..<40).map { try release(100 + $0, "2026-11-20") }
-        let out = FeedMerge.mergeReleases(into: [], releases: many, calendar: utc)
-        #expect(out.count == FeedMerge.maxReleases)
-        #expect(out.first?.albumId == 100)
-    }
-
-    @Test func returnsTheFeedUnchangedWithNoReleases() {
-        let feed = [post(1, "2026-11-30T17:00:00Z")]
-        #expect(keys(FeedMerge.mergeReleases(into: feed, releases: [], calendar: utc)) == ["text-1"])
-    }
-
     @Test func aReleaseDayStaysOnItsDayInUSTimeZones() throws {
-        let noon = try #require(FeedMerge.noon(of: "2026-11-13", calendar: utc))
-        #expect(utc.component(.day, from: noon) == 13)
+        let rows = try JSONDecoder().decode(LossyArray<NewRelease>.self, from: Data(newReleasesJSON.utf8)).elements
+        let shown = try #require(rows[0].shownDate(calendar: newYork))
+        #expect(newYork.component(.day, from: shown) == 13)
+    }
+
+    @Test func aStanboxDropShowsWhenItDropped() throws {
+        let drop = try JSONDecoder().decode(NewRelease.self, from: Data(#"""
+        {"album_id":7,"album_name":"Midnight Garden","artist_id":130467,"artist_name":"Aver Ray",
+         "release_type":"ep","release_date":null,"year":2026,"on_stanbox":true,"dropped_at":"2026-11-29T15:00:00.000Z"}
+        """#.utf8))
+        let shown = try #require(drop.shownDate(calendar: newYork))
+        #expect(newYork.component(.day, from: shown) == 29)
+        #expect(drop.year == 2026)
     }
 }
 
@@ -164,7 +121,7 @@ extension StubServerSuites {
             return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         }
 
-        @Test func signedOutLoadsThePublicFeedWithAlbumsAndReleases() async throws {
+        @Test func signedOutLoadsThePublicFeedWithAlbumsAndTheReleasesStrip() async throws {
             StubURLProtocol.stub("GET", "/feed/public", body: publicFeedJSON)
             StubURLProtocol.stub("GET", "/albums/new-releases", body: newReleasesJSON)
             let vm = FeedViewModel()
@@ -177,10 +134,9 @@ extension StubServerSuites {
             // No token on public requests.
             let publicRequest = StubURLProtocol.requests.first { $0.url?.path == "/api/feed/public" }
             #expect(publicRequest?.value(forHTTPHeaderField: "Authorization") == nil)
-            let types: [PostType] = vm.posts.map(\.postType)
-            let releaseCount = types.filter { $0 == PostType.release }.count
-            #expect(releaseCount == 2)
-            #expect(types.contains(PostType.album))
+            // Releases go to the strip, not into the posts.
+            #expect(vm.newReleases.map(\.albumId) == [1065251, 1065252])
+            #expect(vm.posts.map(\.postType) == [.album, .text])
             #expect(vm.errorMessage == nil)
         }
 
@@ -192,6 +148,7 @@ extension StubServerSuites {
             await vm.loadFeed(signedIn: false)
 
             #expect(vm.posts.count == 2)
+            #expect(vm.newReleases.isEmpty)
             #expect(vm.errorMessage == nil)
         }
 
@@ -200,12 +157,12 @@ extension StubServerSuites {
             let vm = FeedViewModel()
             vm.posts = [
                 FeedPost(id: 7, userId: 1, postType: .text, createdAt: "2026-12-01T00:00:00Z"),
-                FeedPost(id: 7, userId: 0, postType: .release, createdAt: "2026-12-01T00:00:00Z"),
+                FeedPost(id: 7, userId: 0, postType: .album, createdAt: "2026-12-01T00:00:00Z"),
             ]
 
             await vm.deletePost(type: "text", id: 7)
 
-            #expect(vm.posts.map(\.feedKey) == ["release-7"])
+            #expect(vm.posts.map(\.feedKey) == ["album-7"])
         }
     }
 }
