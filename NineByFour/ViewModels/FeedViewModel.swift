@@ -8,6 +8,30 @@ final class FeedViewModel {
     var errorMessage: String?
     var newPostContent = ""
 
+    // #bars (Story 50): a text post with the tag is a note on one line of a
+    // song, picked in the composer.
+    var barsSong: LyricSong?
+    var barsLineIndex: Int?
+    var barsLineText: String?
+
+    var isBarsPost: Bool { Bars.hasTag(newPostContent) }
+    var barsNote: String { Bars.note(from: newPostContent) }
+
+    /// Whether Post is enabled for the text form.
+    var canPostText: Bool {
+        if isBarsPost {
+            let note = barsNote
+            return barsSong != nil && barsLineIndex != nil && !note.isEmpty && note.count <= Bars.maxNoteLength
+        }
+        return !newPostContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func clearBarsPick() {
+        barsSong = nil
+        barsLineIndex = nil
+        barsLineText = nil
+    }
+
     // Music post creation state
     var musicTitle = ""
     var musicStreamUrl = ""
@@ -55,7 +79,8 @@ final class FeedViewModel {
 
     @MainActor
     func createTextPost() async -> Bool {
-        guard !newPostContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        guard canPostText else { return false }
+        if isBarsPost { return await createBarsPost() }
 
         do {
             let body = TextPostBody(content: newPostContent)
@@ -68,6 +93,29 @@ final class FeedViewModel {
             return true
         } catch {
             errorMessage = "Failed to create post."
+            return false
+        }
+    }
+
+    /// Posts the note as an annotation; the server writes the feed post
+    /// (`#bars “line” — note`) alongside it.
+    @MainActor
+    private func createBarsPost() async -> Bool {
+        guard let song = barsSong, let line = barsLineIndex else { return false }
+        do {
+            let _: LyricAnnotation = try await APIClient.shared.request(
+                endpoint: .annotateLine(trackId: song.trackId),
+                body: AnnotateLineBody(lineIndex: line, body: barsNote)
+            )
+            newPostContent = ""
+            clearBarsPick()
+            await loadFeed()
+            return true
+        } catch let error as APIError {
+            errorMessage = error.errorDescription ?? "Failed to post."
+            return false
+        } catch {
+            errorMessage = "Failed to post."
             return false
         }
     }

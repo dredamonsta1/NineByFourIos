@@ -53,6 +53,17 @@ nonisolated enum APIEndpoint: Sendable {
     case feedMusic
     case deleteFeedPost(type: String, id: Int)
 
+    // MARK: - Lyric annotations (#bars, Story 50)
+    /// Songs with lyrics, for the #bars picker (?q= searches).
+    case lyricSongs
+    case lyricsPage(trackId: Int)
+    case annotateLine(trackId: Int)
+    /// Newest annotations across all songs.
+    case recentBars
+    case voteAnnotation(id: Int)
+    case unvoteAnnotation(id: Int)
+    case deleteAnnotation(id: Int)
+
     // MARK: - Moderation (App Store Guideline 1.2)
     case blockUser(userId: Int)
     case unblockUser(userId: Int)
@@ -150,6 +161,12 @@ nonisolated enum APIEndpoint: Sendable {
         case .feedVideo: return "/feed/video"
         case .feedMusic: return "/feed/music"
         case .deleteFeedPost(let type, let id): return "/feed/\(type)/\(id)"
+        case .lyricSongs: return "/lyrics/songs"
+        case .lyricsPage(let trackId): return "/lyrics/tracks/\(trackId)"
+        case .annotateLine(let trackId): return "/lyrics/tracks/\(trackId)/annotations"
+        case .recentBars: return "/lyrics/annotations"
+        case .voteAnnotation(let id), .unvoteAnnotation(let id): return "/lyrics/annotations/\(id)/vote"
+        case .deleteAnnotation(let id): return "/lyrics/annotations/\(id)"
         case .blockUser(let userId): return "/moderation/block/\(userId)"
         case .unblockUser(let userId): return "/moderation/block/\(userId)"
         case .blockedUsers: return "/moderation/blocks"
@@ -208,7 +225,7 @@ nonisolated enum APIEndpoint: Sendable {
         switch self {
         case .requestCode, .verifyCode, .waitlistJoin, .waitlistVerify,
              .albumPreview, .artistSample, .liveRecordings, .liveRecordingTracks, .videos,
-             .publicFeed, .newReleases:
+             .publicFeed, .newReleases, .lyricSongs, .lyricsPage, .recentBars:
             return false
         default:
             return true
@@ -220,7 +237,9 @@ nonisolated enum APIEndpoint: Sendable {
     /// blocks are respected and the Following tab works.
     var attachesAuthWhenAvailable: Bool {
         switch self {
-        case .videos: return true
+        // Signed in, the lyrics pages hide blocked users' notes and mark
+        // which notes you upvoted.
+        case .videos, .lyricsPage, .recentBars: return true
         default: return false
         }
     }
@@ -234,7 +253,8 @@ nonisolated enum APIEndpoint: Sendable {
              .createConversation, .sendMessage,
              .waitlistJoin, .waitlistVerify, .createEvent,
              .blockUser, .reportContent, .musicPersonality,
-             .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom:
+             .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom,
+             .annotateLine, .voteAnnotation:
             return .POST
 
         case .markConversationRead, .musicPersonalityVisibility:
@@ -242,7 +262,8 @@ nonisolated enum APIEndpoint: Sendable {
 
         case .deleteFeedPost, .deleteImagePost,
              .removeFromProfileList, .unfollow,
-             .deleteEvent, .deleteAccount, .unblockUser:
+             .deleteEvent, .deleteAccount, .unblockUser,
+             .unvoteAnnotation, .deleteAnnotation:
             return .DELETE
 
         default:
