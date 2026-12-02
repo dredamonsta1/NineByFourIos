@@ -9,6 +9,9 @@ struct FeedTab: View {
     /// Which feed is on screen, so switching tabs doesn't refetch it but
     /// signing in or out does.
     @State private var loadedSignedIn: Bool?
+    /// #bars (Story 50): a song's lyrics, or the #bars list.
+    @State private var lyricsRoute: LyricsRoute?
+    @State private var showBars = false
 
     var body: some View {
         NavigationStack {
@@ -71,7 +74,9 @@ struct FeedTab: View {
                                     },
                                     onBlocked: { userId in
                                         viewModel.removePosts(byUserId: userId)
-                                    }
+                                    },
+                                    onOpenLyrics: { lyricsRoute = LyricsRoute(trackId: $0) },
+                                    onOpenBars: { showBars = true }
                                 )
                                 }
                             }
@@ -108,6 +113,12 @@ struct FeedTab: View {
                         }
                     }
                 }
+            }
+            .navigationDestination(item: $lyricsRoute) { route in
+                LyricsView(trackId: route.trackId)
+            }
+            .navigationDestination(isPresented: $showBars) {
+                BarsListView()
             }
             .sheet(isPresented: $showPostCreator) {
                 PostCreatorView(viewModel: viewModel)

@@ -84,6 +84,22 @@ struct PostCreatorView: View {
                 )
                 .frame(minHeight: 120)
 
+            // #bars (Story 50): pick the song and line the post is about.
+            if viewModel.isBarsPost {
+                BarsPickerView(viewModel: viewModel)
+                if viewModel.barsNote.isEmpty {
+                    hint("Write what the line means to you, next to #bars.")
+                }
+            } else {
+                hint("Add #bars to write about a line from a song.")
+            }
+
+            if let error = viewModel.errorMessage, viewModel.isBarsPost {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(Color.Theme.error)
+            }
+
             Button {
                 Task {
                     let success = await viewModel.createTextPost()
@@ -98,8 +114,15 @@ struct PostCreatorView: View {
                     .foregroundStyle(Color.Theme.bgBase)
                     .cornerRadius(8)
             }
-            .disabled(viewModel.newPostContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!viewModel.canPostText)
         }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Color.Theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Video Post Form

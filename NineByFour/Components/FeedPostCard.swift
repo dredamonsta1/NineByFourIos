@@ -9,6 +9,9 @@ struct FeedPostCard: View {
     /// waiting for a refresh. Seeing the post you just blocked still sitting
     /// there reads as the block having failed.
     var onBlocked: ((Int) -> Void)?
+    /// #bars annotations (Story 50): open the song's lyrics, or the #bars list.
+    var onOpenLyrics: ((Int) -> Void)?
+    var onOpenBars: (() -> Void)?
 
     @State private var showReport = false
     @State private var showBlockConfirm = false
@@ -145,7 +148,16 @@ struct FeedPostCard: View {
             // Content based on type
             switch post.postType {
             case .text:
-                if let content = post.content, !content.isEmpty {
+                if let annotation = post.lyricAnnotation {
+                    // Drawn as a card in place of its text, which says the
+                    // same thing for builds without it.
+                    LyricAnnotationCard(
+                        annotation: annotation,
+                        currentUserId: currentUserId,
+                        onOpenSong: onOpenLyrics,
+                        onOpenBars: onOpenBars
+                    )
+                } else if let content = post.content, !content.isEmpty {
                     Text(content)
                         .font(.body)
                         .foregroundStyle(Color.Theme.textPrimary)

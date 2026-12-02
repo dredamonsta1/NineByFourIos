@@ -56,6 +56,20 @@ struct FeedPost: Codable, Identifiable, Sendable {
     /// The artist is in the viewer's Top 20; the server pins these on top.
     var isFanDrop: Bool?
 
+    // #bars lyric annotation fields (Story 50), on text posts only. Builds
+    // before these show the post's plain text, which reads the same.
+    var lyricAnnotationId: Int?
+    var lyricTrackId: Int?
+    var lyricLineText: String?
+    var lyricBody: String?
+    var lyricTrackTitle: String?
+    var lyricAlbumImageUrl: String?
+    var lyricArtistId: Int?
+    var lyricArtistName: String?
+    var lyricIsArtist: Bool?
+    var lyricVoteCount: Int?
+    var lyricVoted: Bool?
+
     /// Post ids are per type (a text post and an image post can share one),
     /// and album/release ids are album ids, so lists key on type + id.
     var feedKey: String { "\(postType.rawValue)-\(id)" }
@@ -92,5 +106,16 @@ struct FeedPost: Codable, Identifiable, Sendable {
         case artistName = "artist_name"
         case artistImageUrl = "artist_image_url"
         case isFanDrop = "is_fan_drop"
+        case lyricAnnotationId = "lyric_annotation_id"
+        case lyricTrackId = "lyric_track_id"
+        case lyricLineText = "lyric_line_text"
+        case lyricBody = "lyric_body"
+        case lyricTrackTitle = "lyric_track_title"
+        case lyricAlbumImageUrl = "lyric_album_image_url"
+        case lyricArtistId = "lyric_artist_id"
+        case lyricArtistName = "lyric_artist_name"
+        case lyricIsArtist = "lyric_is_artist"
+        case lyricVoteCount = "lyric_vote_count"
+        case lyricVoted = "lyric_voted"
     }
 }
