@@ -4,6 +4,9 @@ import Observation
 @Observable
 final class FeedViewModel {
     var posts: [FeedPost] = []
+    /// New releases for the strip at the top of the feed (Story 49): StanBox
+    /// drops first, then catalog albums and EPs. Not posts.
+    var newReleases: [NewRelease] = []
     var isLoading = false
     var errorMessage: String?
     var newPostContent = ""
@@ -48,9 +51,9 @@ final class FeedViewModel {
     static let includeAlbums = [URLQueryItem(name: "include", value: "album")]
 
     /// Loads the feed: GET /feed signed in, GET /feed/public signed out (bot
-    /// posts and album drops; fans' posts stay behind sign-in). Catalog new
-    /// releases are merged in as posts. If they fail to load, the feed still
-    /// shows; they're extra.
+    /// posts and album drops; fans' posts stay behind sign-in), plus the new
+    /// releases strip. If releases fail to load, the feed still shows and the
+    /// strip just hides; they're extra.
     @MainActor
     func loadFeed(signedIn: Bool = true) async {
         isLoading = true
@@ -62,7 +65,8 @@ final class FeedViewModel {
                 endpoint: signedIn ? .feed : .publicFeed,
                 queryItems: Self.includeAlbums
             )
-            posts = FeedMerge.mergeReleases(into: feed.elements, releases: await releases)
+            posts = feed.elements
+            newReleases = await releases
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {
@@ -197,8 +201,8 @@ final class FeedViewModel {
     func deletePost(type: String, id: Int) async {
         do {
             try await APIClient.shared.requestVoid(endpoint: .deleteFeedPost(type: type, id: id))
-            // Ids are per type, so match both, or a release or album post
-            // that happens to share the id disappears too.
+            // Ids are per type, so match both, or an album post that
+            // happens to share the id disappears too.
             posts.removeAll { $0.id == id && $0.postType.rawValue == type }
         } catch {
             errorMessage = "Failed to delete post."

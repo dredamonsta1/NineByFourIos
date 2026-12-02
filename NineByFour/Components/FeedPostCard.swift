@@ -192,8 +192,8 @@ struct FeedPostCard: View {
 
             case .music:
                 MusicPostContent(post: post)
-            case .album, .release:
-                // FeedTab renders these with AlbumDropCard / ReleasePostCard.
+            case .album:
+                // FeedTab renders these with AlbumDropCard.
                 EmptyView()
             }
 
