@@ -3,6 +3,7 @@ import SwiftUI
 
 private enum CreatorTab: String, CaseIterable {
     case text = "Text"
+    case photo = "Photo"
     case video = "Video"
     case music = "Music"
 }
@@ -15,6 +16,11 @@ struct PostCreatorView: View {
     @State private var videoURL: URL?
     @State private var isLoadingVideo = false
     @State private var showCamera = false
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var photoData: Data?
+    @State private var photoPreview: UIImage?
+    @State private var isLoadingPhoto = false
+    @State private var showPhotoCamera = false
 
     var body: some View {
         NavigationStack {
@@ -32,6 +38,8 @@ struct PostCreatorView: View {
                     switch selectedTab {
                     case .text:
                         textPostForm
+                    case .photo:
+                        photoPostForm
                     case .video:
                         videoPostForm
                     case .music:
@@ -123,6 +131,138 @@ struct PostCreatorView: View {
             .font(.caption)
             .foregroundStyle(Color.Theme.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Photo Post Form
+
+    private var photoPostForm: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                if let photoPreview {
+                    Image(uiImage: photoPreview)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 320)
+                        .cornerRadius(10)
+                        .accessibilityLabel("Selected photo")
+
+                    Button("Remove photo", role: .destructive) { clearPhoto() }
+                        .font(.subheadline)
+                        .disabled(viewModel.isPostingPhoto)
+                } else if isLoadingPhoto {
+                    ProgressView("Loading photo…")
+                        .tint(Color.Theme.textSecondary)
+                        .foregroundStyle(Color.Theme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                } else {
+                    photoSourceButtons
+                }
+
+                TextField("Say something about it (optional)", text: $viewModel.photoCaption, axis: .vertical)
+                    .lineLimit(2...6)
+                    .foregroundStyle(Color.Theme.textPrimary)
+                    .padding(12)
+                    .background(Color.Theme.bgInput)
+                    .cornerRadius(10)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.Theme.borderDefault, lineWidth: 1)
+                    )
+
+                if let error = viewModel.errorMessage {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(Color.Theme.error)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                Button {
+                    guard let photoData else { return }
+                    Task {
+                        let success = await viewModel.createPhotoPost(imageData: photoData)
+                        if success { dismiss() }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        if viewModel.isPostingPhoto {
+                            ProgressView().tint(Color.Theme.bgBase)
+                        }
+                        Text(viewModel.isPostingPhoto ? "Posting…" : "Post Photo")
+                            .fontWeight(.semibold)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(14)
+                    .background(Color.Theme.contrast)
+                    .foregroundStyle(Color.Theme.bgBase)
+                    .cornerRadius(8)
+                }
+                .disabled(photoData == nil || viewModel.isPostingPhoto)
+            }
+        }
+        .fullScreenCover(isPresented: $showPhotoCamera) {
+            CameraPhoto { image in
+                showPhotoCamera = false
+                if let image, let data = image.jpegData(compressionQuality: 0.95) {
+                    setPhoto(data: data, preview: image)
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item else { return }
+            Task { await loadPickedPhoto(item) }
+        }
+    }
+
+    private var photoSourceButtons: some View {
+        HStack(spacing: 12) {
+            PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                Label("Choose photo", systemImage: "photo.on.rectangle")
+                    .frame(maxWidth: .infinity, minHeight: 80)
+            }
+            .buttonStyle(VideoSourceButtonStyle())
+
+            if CameraPhoto.isAvailable {
+                Button {
+                    viewModel.errorMessage = nil
+                    showPhotoCamera = true
+                } label: {
+                    Label("Take photo", systemImage: "camera")
+                        .frame(maxWidth: .infinity, minHeight: 80)
+                }
+                .buttonStyle(VideoSourceButtonStyle())
+            }
+        }
+    }
+
+    private func loadPickedPhoto(_ item: PhotosPickerItem) async {
+        isLoadingPhoto = true
+        viewModel.errorMessage = nil
+        defer {
+            isLoadingPhoto = false
+            pickedPhoto = nil
+        }
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self),
+                  let preview = UIImage(data: data) else {
+                viewModel.errorMessage = "Couldn't load that photo."
+                return
+            }
+            setPhoto(data: data, preview: preview)
+        } catch {
+            viewModel.errorMessage = "Couldn't load that photo."
+        }
+    }
+
+    private func setPhoto(data: Data, preview: UIImage) {
+        viewModel.errorMessage = nil
+        photoData = data
+        photoPreview = preview
+    }
+
+    private func clearPhoto() {
+        photoData = nil
+        photoPreview = nil
     }
 
     // MARK: - Video Post Form

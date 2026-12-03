@@ -46,6 +46,10 @@ final class FeedViewModel {
     var isMusicVideo = false
     var isPostingVideo = false
 
+    // Photo post creation state
+    var photoCaption = ""
+    var isPostingPhoto = false
+
     /// Asks for album drops (Story 49). The server leaves them out unless
     /// asked, because builds before this one can't decode them.
     static let includeAlbums = [URLQueryItem(name: "include", value: "album")]
@@ -148,6 +152,36 @@ final class FeedViewModel {
             errorMessage = "Failed to share music."
             return false
         }
+    }
+
+    /// Posts a photo, from the library or the camera, with an optional
+    /// caption. Re-encodes it first (see PhotoExport): the server takes JPEG,
+    /// PNG or GIF up to 5 MB, and iPhone photos are HEIC.
+    @MainActor
+    func createPhotoPost(imageData: Data) async -> Bool {
+        isPostingPhoto = true
+        errorMessage = nil
+        defer { isPostingPhoto = false }
+
+        do {
+            let jpeg = try PhotoExport.jpeg(from: imageData)
+            var formData = MultipartFormData()
+            formData.addFile(named: "image", fileName: "photo.jpg", mimeType: "image/jpeg", data: jpeg)
+            let caption = photoCaption.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !caption.isEmpty { formData.addField(named: "caption", value: caption) }
+
+            let _: UploadedPost = try await APIClient.shared.upload(endpoint: .feedImage, formData: formData)
+            photoCaption = ""
+            await loadFeed()
+            return true
+        } catch let error as PhotoExportError {
+            errorMessage = error.errorDescription
+        } catch let error as APIError {
+            errorMessage = error.errorDescription ?? "Failed to post photo."
+        } catch {
+            errorMessage = "Failed to post photo."
+        }
+        return false
     }
 
     /// Uploads a video file. Re-encodes it to MP4 first (see VideoExport),
