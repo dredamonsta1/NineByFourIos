@@ -226,7 +226,8 @@ private struct LibraryAlbumRow: View {
                 title: purchase.albumName ?? "Album",
                 subtitle: purchase.artistName,
                 artworkUrl: purchase.albumImageUrl,
-                audioUrl: url
+                audioUrl: url,
+                commentAnchor: SongCommentAnchor(albumId: purchase.albumId)
             )
             await audioPlayer.play(track: track)
         } catch let error as APIError {

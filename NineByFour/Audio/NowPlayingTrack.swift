@@ -11,6 +11,9 @@ struct NowPlayingTrack: Identifiable, Sendable, Equatable {
     let subtitle: String?
     let artworkUrl: String?
     let audioUrl: URL
+    /// What a timestamped comment on this track is pinned to. Nil means the
+    /// player offers no comment button (nothing on the server to attach to).
+    var commentAnchor: SongCommentAnchor? = nil
 }
 
 extension FeedPost {
@@ -24,7 +27,8 @@ extension FeedPost {
             title: musicTitle ?? "Music post",
             subtitle: username,
             artworkUrl: imageUrl,
-            audioUrl: url
+            audioUrl: url,
+            commentAnchor: SongCommentAnchor(postId: id)
         )
     }
 }

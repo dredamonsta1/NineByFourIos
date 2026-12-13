@@ -17,6 +17,11 @@ final class AudioPlayer {
     private(set) var isLoading = false
     private(set) var fftBars: [Float] = Array(repeating: 0, count: FFTAnalyzer.barCount)
     private(set) var errorMessage: String?
+    /// Seconds into the current track, refreshed a few times a second while
+    /// playing. Drives the seek bar and where a new comment is pinned.
+    private(set) var currentTime: Double = 0
+    /// Length of the current track in seconds; 0 until the file has loaded.
+    private(set) var duration: Double = 0
 
     // MARK: - Private
 
@@ -33,6 +38,10 @@ final class AudioPlayer {
     /// advance the queue a second time. The handler captures the generation
     /// it was scheduled under and does nothing if it's no longer current.
     private var playbackGeneration = 0
+    /// AVAudioPlayerNode counts time from where it was last scheduled, so a
+    /// seek reschedules from a frame and remembers it here.
+    private var seekOffsetFrames: AVAudioFramePosition = 0
+    private var positionTask: Task<Void, Never>?
 
     init() {
         engine.attach(playerNode)
@@ -106,6 +115,7 @@ final class AudioPlayer {
             try configureSessionIfNeeded()
             try startPlayback(of: localURL)
             isPlaying = true
+            startPositionUpdates()
             updateNowPlaying()
         } catch {
             errorMessage = "Could not play this track."
@@ -118,6 +128,7 @@ final class AudioPlayer {
     func togglePlayPause() {
         guard currentTrack != nil else { return }
         if isPlaying {
+            refreshPosition()
             playerNode.pause()
             isPlaying = false
         } else {
@@ -127,6 +138,47 @@ final class AudioPlayer {
                 playerNode.play()
                 isPlaying = true
             } catch {
+                errorMessage = "Could not resume playback."
+            }
+        }
+        updateNowPlaying()
+    }
+
+    /// Jump to `seconds` into the current track, keeping play/pause as it was.
+    func seek(to seconds: Double) {
+        guard let file = audioFile else { return }
+        let sampleRate = file.processingFormat.sampleRate
+        guard sampleRate > 0, file.length > 0 else { return }
+
+        let target = min(max(0, seconds), duration)
+        // Leave at least one frame to schedule: a segment of zero frames
+        // would never finish, and the queue would stall.
+        let startFrame = min(AVAudioFramePosition(target * sampleRate), file.length - 1)
+        let wasPlaying = isPlaying
+
+        // stop() fires the old schedule's completion handler. A new
+        // generation makes that handler a no-op instead of "track finished".
+        playbackGeneration += 1
+        let generation = playbackGeneration
+        playerNode.stop()
+        seekOffsetFrames = startFrame
+        playerNode.scheduleSegment(
+            file,
+            startingFrame: startFrame,
+            frameCount: AVAudioFrameCount(file.length - startFrame),
+            at: nil
+        ) { [weak self] in
+            Task { @MainActor [weak self] in
+                await self?.handlePlaybackFinished(generation: generation)
+            }
+        }
+        currentTime = Double(startFrame) / sampleRate
+        if wasPlaying {
+            do {
+                if !engine.isRunning { try engine.start() }
+                playerNode.play()
+            } catch {
+                isPlaying = false
                 errorMessage = "Could not resume playback."
             }
         }
@@ -144,6 +196,11 @@ final class AudioPlayer {
     /// Tears the audio graph down without touching the queue.
     private func teardownAudio() async {
         playbackGeneration += 1
+        positionTask?.cancel()
+        positionTask = nil
+        seekOffsetFrames = 0
+        currentTime = 0
+        duration = 0
         downloadTask?.cancel()
         downloadTask = nil
         if playerNode.isPlaying { playerNode.stop() }
@@ -250,6 +307,10 @@ final class AudioPlayer {
     private func startPlayback(of url: URL) throws {
         let file = try AVAudioFile(forReading: url)
         self.audioFile = file
+        let sampleRate = file.processingFormat.sampleRate
+        duration = sampleRate > 0 ? Double(file.length) / sampleRate : 0
+        seekOffsetFrames = 0
+        currentTime = 0
 
         let format = file.processingFormat
         engine.connect(playerNode, to: engine.mainMixerNode, format: format)
@@ -289,6 +350,30 @@ final class AudioPlayer {
         }
     }
 
+    // MARK: - Position
+
+    private func startPositionUpdates() {
+        positionTask?.cancel()
+        positionTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                self?.refreshPosition()
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+    }
+
+    /// Reads the node's clock. It only answers while the node is playing, so
+    /// a paused or seeking player keeps the last value it set.
+    private func refreshPosition() {
+        guard isPlaying, let file = audioFile,
+              let nodeTime = playerNode.lastRenderTime,
+              let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else { return }
+        let sampleRate = file.processingFormat.sampleRate
+        guard sampleRate > 0 else { return }
+        let seconds = Double(seekOffsetFrames + playerTime.sampleTime) / sampleRate
+        currentTime = min(max(0, seconds), duration)
+    }
+
     // MARK: - Now Playing
 
     private func updateNowPlaying() {
@@ -300,6 +385,10 @@ final class AudioPlayer {
         info[MPMediaItemPropertyTitle] = track.title
         info[MPMediaItemPropertyArtist] = track.subtitle ?? ""
         info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
+        if duration > 0 {
+            info[MPMediaItemPropertyPlaybackDuration] = duration
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
+        }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
@@ -323,6 +412,13 @@ final class AudioPlayer {
         }
         cc.previousTrackCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in await self?.previous() }
+            return .success
+        }
+        // Dragging the lock-screen scrubber.
+        cc.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            let position = event.positionTime
+            Task { @MainActor [weak self] in self?.seek(to: position) }
             return .success
         }
     }

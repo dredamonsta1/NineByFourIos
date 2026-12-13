@@ -122,7 +122,8 @@ struct AppleSampleButton: View {
                 title: (response.trackName ?? album.albumName) + " · Sample",
                 subtitle: album.albumName,
                 artworkUrl: album.albumImageUrl ?? response.albumArtUrl,
-                audioUrl: url
+                audioUrl: url,
+                commentAnchor: SongCommentAnchor(albumId: album.albumId)
             )
             await audioPlayer.play(track: track)
         } catch let APIError.httpError(statusCode, _) where statusCode == 404 {

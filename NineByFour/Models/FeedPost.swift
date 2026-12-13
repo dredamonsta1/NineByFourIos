@@ -67,6 +67,17 @@ struct FeedPost: Codable, Identifiable, Sendable {
     var lyricVoteCount: Int?
     var lyricVoted: Bool?
 
+    // Timestamped song comment fields, on text posts only. The post's own
+    // text ("commented on “X” at 1:23") still reads right without them.
+    var songCommentId: Int?
+    var songCommentTimestamp: Int?
+    var songCommentContent: String?
+    var songCommentTrackTitle: String?
+    var songCommentAlbumName: String?
+    var songCommentAlbumImageUrl: String?
+    var songCommentArtistId: Int?
+    var songCommentArtistName: String?
+
     /// Post ids are per type (a text post and an image post can share one),
     /// and album post ids are album ids, so lists key on type + id.
     var feedKey: String { "\(postType.rawValue)-\(id)" }
@@ -114,5 +125,13 @@ struct FeedPost: Codable, Identifiable, Sendable {
         case lyricIsArtist = "lyric_is_artist"
         case lyricVoteCount = "lyric_vote_count"
         case lyricVoted = "lyric_voted"
+        case songCommentId = "song_comment_id"
+        case songCommentTimestamp = "song_comment_timestamp"
+        case songCommentContent = "song_comment_content"
+        case songCommentTrackTitle = "song_comment_track_title"
+        case songCommentAlbumName = "song_comment_album_name"
+        case songCommentAlbumImageUrl = "song_comment_album_image_url"
+        case songCommentArtistId = "song_comment_artist_id"
+        case songCommentArtistName = "song_comment_artist_name"
     }
 }

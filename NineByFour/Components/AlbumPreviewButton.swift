@@ -86,7 +86,10 @@ struct AlbumPreviewButton: View {
                 title: (response.albumName ?? album.albumName) + " · Preview",
                 subtitle: nil,
                 artworkUrl: response.albumImageUrl ?? album.albumImageUrl,
-                audioUrl: url
+                audioUrl: url,
+                // The clip is cut from one track; pin comments to it when the
+                // server says which, as the web does.
+                commentAnchor: SongCommentAnchor(trackId: response.sourceTrackId, albumId: album.albumId)
             )
             await audioPlayer.play(track: track)
         } catch let error as APIError {
