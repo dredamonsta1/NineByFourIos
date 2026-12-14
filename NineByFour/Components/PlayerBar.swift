@@ -5,34 +5,19 @@ struct PlayerBar: View {
     @Environment(AuthManager.self) private var authManager
 
     @State private var comments = SongCommentsViewModel()
-    /// The marker whose comment is showing above the bar, if any.
-    @State private var pinnedMarkerId: Int?
-    /// Set when the comment button is tapped: the position is frozen then, so
-    /// typing doesn't drift the timestamp forward.
-    @State private var composer: CommentComposer?
-
-    struct CommentComposer: Identifiable {
-        let id = UUID()
-        let seconds: Double
-        let anchor: SongCommentAnchor
-        let trackTitle: String
-    }
-
-    private func canComment(_ track: NowPlayingTrack) -> Bool {
-        authManager.isAuthenticated && !(track.commentAnchor?.isEmpty ?? true)
-    }
 
     var body: some View {
+        @Bindable var comments = comments
         if let track = player.currentTrack {
             VStack(spacing: 6) {
-                if let pinned = comments.markers.first(where: { $0.id == pinnedMarkerId }) {
+                if let pinned = comments.pinnedMarker {
                     PinnedCommentView(
                         comment: pinned,
                         onJump: {
                             player.seek(to: Double(pinned.timestampSeconds))
-                            pinnedMarkerId = nil
+                            comments.unpin()
                         },
-                        onClose: { pinnedMarkerId = nil }
+                        onClose: { comments.unpin() }
                     )
                 }
                 controls(for: track)
@@ -40,9 +25,9 @@ struct PlayerBar: View {
                     currentTime: player.currentTime,
                     duration: player.duration,
                     markers: comments.markers,
-                    pinnedMarkerId: pinnedMarkerId,
+                    pinnedMarkerId: comments.pinnedMarkerId,
                     onSeek: { player.seek(to: $0) },
-                    onTapMarker: { id in pinnedMarkerId = (pinnedMarkerId == id) ? nil : id }
+                    onTapMarker: { comments.toggleMarker($0) }
                 )
             }
             .padding(.horizontal, 12)
@@ -54,14 +39,10 @@ struct PlayerBar: View {
                     .foregroundStyle(Color.Theme.borderDefault),
                 alignment: .top
             )
-            // A new track gets its own markers; an open comment or pinned
-            // marker from the last one must not carry over to it.
             .task(id: track.id) {
-                pinnedMarkerId = nil
-                composer = nil
-                await comments.load(anchor: track.commentAnchor)
+                await comments.trackChanged(to: track)
             }
-            .sheet(item: $composer) { composer in
+            .sheet(item: $comments.composer) { composer in
                 SongCommentSheet(composer: composer, comments: comments)
             }
         }
@@ -142,13 +123,9 @@ struct PlayerBar: View {
                     .disabled(!player.hasNext)
                 }
 
-                if canComment(track), let anchor = track.commentAnchor {
+                if SongCommentsViewModel.showsCommentButton(for: track, isSignedIn: authManager.isAuthenticated) {
                     Button {
-                        composer = CommentComposer(
-                            seconds: player.currentTime,
-                            anchor: anchor,
-                            trackTitle: track.title
-                        )
+                        comments.openComposer(for: track, at: player.currentTime)
                     } label: {
                         Image(systemName: "text.bubble")
                             .font(.subheadline)
@@ -305,7 +282,7 @@ private struct PinnedCommentView: View {
 // MARK: - Writing a comment
 
 private struct SongCommentSheet: View {
-    let composer: PlayerBar.CommentComposer
+    let composer: SongCommentsViewModel.Composer
     let comments: SongCommentsViewModel
 
     @Environment(\.dismiss) private var dismiss

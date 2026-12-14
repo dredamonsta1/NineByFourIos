@@ -117,15 +117,7 @@ struct AppleSampleButton: View {
                 return
             }
             state = .ready(listenUrl: response.listenUrl.flatMap(URL.init(string:)))
-            let track = NowPlayingTrack(
-                id: trackId,
-                title: (response.trackName ?? album.albumName) + " · Sample",
-                subtitle: album.albumName,
-                artworkUrl: album.albumImageUrl ?? response.albumArtUrl,
-                audioUrl: url,
-                commentAnchor: SongCommentAnchor(albumId: album.albumId)
-            )
-            await audioPlayer.play(track: track)
+            await audioPlayer.play(track: .appleSample(response, album: album, url: url))
         } catch let APIError.httpError(statusCode, _) where statusCode == 404 {
             state = .unavailable
         } catch {

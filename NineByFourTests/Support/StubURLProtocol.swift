@@ -9,7 +9,10 @@ import Foundation
 final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     struct Stub {
         let status: Int
-        let body: String
+        let body: Data
+        var contentType = "application/json"
+        /// Seconds to hold the reply, to test a slow answer losing a race.
+        var delay: TimeInterval = 0
     }
 
     nonisolated(unsafe) private static var stubs: [String: Stub] = [:]
@@ -17,8 +20,16 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
 
     /// Key is "METHOD /path", e.g. "POST /profile/list/85".
-    static func stub(_ method: String, _ path: String, status: Int = 200, body: String = "{}") {
-        lock.withLock { stubs["\(method) /api\(path)"] = Stub(status: status, body: body) }
+    static func stub(_ method: String, _ path: String, status: Int = 200, body: String = "{}", delay: TimeInterval = 0) {
+        lock.withLock { stubs["\(method) /api\(path)"] = Stub(status: status, body: Data(body.utf8), delay: delay) }
+    }
+
+    /// Raw bytes, e.g. an audio file for the player to download. The URL's
+    /// path must start with /api like every other stub.
+    static func stub(_ method: String, _ path: String, data: Data, contentType: String) {
+        lock.withLock {
+            stubs["\(method) /api\(path)"] = Stub(status: 200, body: data, contentType: contentType)
+        }
     }
 
     static func reset() {
@@ -45,14 +56,21 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
             return Self.stubs[key]
         }
         guard let stub, let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: stub.status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])
+              let response = HTTPURLResponse(url: url, statusCode: stub.status, httpVersion: nil, headerFields: ["Content-Type": stub.contentType])
         else {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
             return
         }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(stub.body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        let deliver = { [self] in
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: stub.body)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        if stub.delay > 0 {
+            DispatchQueue.global().asyncAfter(deadline: .now() + stub.delay, execute: deliver)
+        } else {
+            deliver()
+        }
     }
 
     override func stopLoading() {}
