@@ -64,6 +64,13 @@ nonisolated enum APIEndpoint: Sendable {
     case unvoteAnnotation(id: Int)
     case deleteAnnotation(id: Int)
 
+    // Timestamped song comments (the PlayerBar comment button)
+    case createSongComment
+    case songCommentsForPost(id: Int)
+    case songCommentsForAlbum(id: Int)
+    case songCommentsForTrack(id: Int)
+    case songCommentsForLive(recordingId: Int)
+
     // MARK: - Moderation (App Store Guideline 1.2)
     case blockUser(userId: Int)
     case unblockUser(userId: Int)
@@ -167,6 +174,11 @@ nonisolated enum APIEndpoint: Sendable {
         case .recentBars: return "/lyrics/annotations"
         case .voteAnnotation(let id), .unvoteAnnotation(let id): return "/lyrics/annotations/\(id)/vote"
         case .deleteAnnotation(let id): return "/lyrics/annotations/\(id)"
+        case .createSongComment: return "/song-comments"
+        case .songCommentsForPost(let id): return "/song-comments/post/\(id)"
+        case .songCommentsForAlbum(let id): return "/song-comments/album/\(id)"
+        case .songCommentsForTrack(let id): return "/song-comments/track/\(id)"
+        case .songCommentsForLive(let recordingId): return "/song-comments/live/\(recordingId)"
         case .blockUser(let userId): return "/moderation/block/\(userId)"
         case .unblockUser(let userId): return "/moderation/block/\(userId)"
         case .blockedUsers: return "/moderation/blocks"
@@ -225,7 +237,8 @@ nonisolated enum APIEndpoint: Sendable {
         switch self {
         case .requestCode, .verifyCode, .waitlistJoin, .waitlistVerify,
              .albumPreview, .artistSample, .liveRecordings, .liveRecordingTracks, .videos,
-             .publicFeed, .newReleases, .lyricSongs, .lyricsPage, .recentBars:
+             .publicFeed, .newReleases, .lyricSongs, .lyricsPage, .recentBars,
+             .songCommentsForPost, .songCommentsForAlbum, .songCommentsForTrack, .songCommentsForLive:
             return false
         default:
             return true
@@ -254,7 +267,7 @@ nonisolated enum APIEndpoint: Sendable {
              .waitlistJoin, .waitlistVerify, .createEvent,
              .blockUser, .reportContent, .musicPersonality,
              .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom,
-             .annotateLine, .voteAnnotation:
+             .annotateLine, .voteAnnotation, .createSongComment:
             return .POST
 
         case .markConversationRead, .musicPersonalityVisibility:

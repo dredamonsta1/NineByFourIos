@@ -12,6 +12,8 @@ struct FeedPostCard: View {
     /// #bars annotations (Story 50): open the song's lyrics, or the #bars list.
     var onOpenLyrics: ((Int) -> Void)?
     var onOpenBars: (() -> Void)?
+    /// A song comment's card opens the song's artist.
+    var onOpenArtist: ((Int) -> Void)?
 
     @State private var showReport = false
     @State private var showBlockConfirm = false
@@ -157,10 +159,17 @@ struct FeedPostCard: View {
                         onOpenSong: onOpenLyrics,
                         onOpenBars: onOpenBars
                     )
-                } else if let content = post.content, !content.isEmpty {
-                    Text(content)
-                        .font(.body)
-                        .foregroundStyle(Color.Theme.textPrimary)
+                } else {
+                    if let content = post.content, !content.isEmpty {
+                        Text(content)
+                            .font(.body)
+                            .foregroundStyle(Color.Theme.textPrimary)
+                    }
+                    // A comment left from the player: the text says
+                    // "commented on “X” at 1:23", the card shows what was said.
+                    if let embed = post.songCommentEmbed {
+                        SongCommentCard(embed: embed, onOpenArtist: onOpenArtist)
+                    }
                 }
 
             case .image:

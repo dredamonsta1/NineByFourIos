@@ -92,7 +92,11 @@ extension LiveRecordingTrack {
             title: title,
             subtitle: recording.artistName,
             artworkUrl: nil,
-            audioUrl: url
+            audioUrl: url,
+            commentAnchor: SongCommentAnchor(
+                liveRecordingId: recording.recordingId,
+                liveTrackIndex: trackIndex
+            )
         )
     }
 }

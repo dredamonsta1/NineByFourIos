@@ -221,14 +221,7 @@ private struct LibraryAlbumRow: View {
                 showStreamError = true
                 return
             }
-            let track = NowPlayingTrack(
-                id: trackId,
-                title: purchase.albumName ?? "Album",
-                subtitle: purchase.artistName,
-                artworkUrl: purchase.albumImageUrl,
-                audioUrl: url
-            )
-            await audioPlayer.play(track: track)
+            await audioPlayer.play(track: .libraryAlbum(purchase, url: url))
         } catch let error as APIError {
             streamError = error.errorDescription
             showStreamError = true

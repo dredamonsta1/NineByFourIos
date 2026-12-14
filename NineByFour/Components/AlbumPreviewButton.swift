@@ -81,14 +81,7 @@ struct AlbumPreviewButton: View {
                 showPreviewError = true
                 return
             }
-            let track = NowPlayingTrack(
-                id: trackId,
-                title: (response.albumName ?? album.albumName) + " · Preview",
-                subtitle: nil,
-                artworkUrl: response.albumImageUrl ?? album.albumImageUrl,
-                audioUrl: url
-            )
-            await audioPlayer.play(track: track)
+            await audioPlayer.play(track: .albumPreview(response, album: album, url: url))
         } catch let error as APIError {
             previewError = error.errorDescription
             showPreviewError = true

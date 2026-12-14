@@ -78,7 +78,8 @@ struct FeedTab: View {
                                         viewModel.removePosts(byUserId: userId)
                                     },
                                     onOpenLyrics: { lyricsRoute = LyricsRoute(trackId: $0) },
-                                    onOpenBars: { showBars = true }
+                                    onOpenBars: { showBars = true },
+                                    onOpenArtist: { selectedArtistId = $0 }
                                 )
                                 }
                             }
