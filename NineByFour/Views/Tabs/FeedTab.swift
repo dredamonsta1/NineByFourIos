@@ -34,12 +34,16 @@ struct FeedTab: View {
                     }
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 12) {
+                        // One continuous stream: no gaps between posts, a
+                        // hairline above each one instead (X/Threads style).
+                        // Posts pad themselves so the lines run edge to edge.
+                        LazyVStack(spacing: 0) {
                             if isSignedIn {
                                 FeedComposerBar(user: authManager.currentUser) {
                                     showPostCreator = true
                                 }
-                                .padding(.top, 8)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
                             } else {
                                 // Signed out: the public feed (StanBox news,
                                 // album drops, new releases). Fans' posts stay
@@ -48,14 +52,18 @@ struct FeedTab: View {
                                     .font(.footnote)
                                     .foregroundStyle(Color.Theme.textSecondary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.top, 8)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 8)
                             }
 
                             // New releases: one strip that scrolls away with
                             // the posts, instead of a post per release.
                             NewReleasesStrip(releases: viewModel.newReleases) { selectedArtistId = $0 }
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 8)
 
                             ForEach(viewModel.posts, id: \.feedKey) { post in
+                                FeedDivider()
                                 switch post.postType {
                                 case .album:
                                     AlbumDropCard(post: post) { selectedArtistId = $0 }
@@ -84,7 +92,6 @@ struct FeedTab: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 16)
                         .padding(.bottom, 16)
                     }
                     .refreshable {
@@ -163,4 +170,16 @@ private struct ArtistSheetItem: Identifiable {
 private struct ProfileSheetItem: Identifiable {
     let userId: Int
     var id: Int { userId }
+}
+
+/// The hairline between feed posts: one device pixel, full width.
+private struct FeedDivider: View {
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Rectangle()
+            .fill(Color.Theme.borderDefault)
+            .frame(height: 1 / displayScale)
+            .frame(maxWidth: .infinity)
+    }
 }

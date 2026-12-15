@@ -73,9 +73,10 @@ struct AlbumDropCard: View {
                 }
             }
         }
-        .padding(12)
-        .background(Color.Theme.bgCard)
-        .cornerRadius(12)
+        // No card: same flat shell as FeedPostCard; FeedTab draws the lines.
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(post.artistName ?? "An artist") dropped \(post.albumName ?? "a new \(noun)")")
     }

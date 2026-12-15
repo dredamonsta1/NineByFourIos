@@ -240,13 +240,11 @@ struct FeedPostCard: View {
                 }
             }
         }
-        .padding(14)
-        .background(Color.Theme.bgCard)
-        .cornerRadius(12)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.Theme.borderDefault, lineWidth: 1)
-        )
+        // No card: the feed is one continuous stream and FeedTab draws a
+        // hairline between posts, like X and Threads.
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
     }
 }
 
