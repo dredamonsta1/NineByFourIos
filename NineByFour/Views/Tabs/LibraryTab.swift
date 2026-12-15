@@ -124,8 +124,8 @@ private struct LibraryAlbumRow: View {
     @State private var streamError: String?
     @State private var showStreamError = false
 
-    private var trackId: String { "album-\(purchase.albumId)" }
-    private var isActive: Bool { audioPlayer.currentTrack?.id == trackId }
+    /// Playing this album: its single file, or any of its tracks.
+    private var isActive: Bool { LibraryPlayback.isFromAlbum(audioPlayer.currentTrack?.id, albumId: purchase.albumId) }
     private var isBusy: Bool { isFetchingStream || (isActive && audioPlayer.isLoading) }
 
     private var purchasedAt: String? {
@@ -212,16 +212,12 @@ private struct LibraryAlbumRow: View {
         defer { isFetchingStream = false }
 
         do {
-            // Signed stream URLs are short-lived — fetch per play session.
-            let response: AlbumStreamResponse = try await APIClient.shared.request(
-                endpoint: .albumStream(id: purchase.albumId)
-            )
-            guard let url = URL(string: response.url) else {
-                streamError = "The stream link came back malformed."
-                showStreamError = true
-                return
-            }
-            await audioPlayer.play(track: .libraryAlbum(purchase, url: url))
+            // Tracks if the artist uploaded them, else the album's one file.
+            let queue = try await LibraryPlayback.queue(for: purchase)
+            await audioPlayer.play(queue: queue)
+        } catch let error as LibraryPlaybackError {
+            streamError = error.errorDescription
+            showStreamError = true
         } catch let error as APIError {
             streamError = error.errorDescription
             showStreamError = true

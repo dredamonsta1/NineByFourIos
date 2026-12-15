@@ -26,9 +26,9 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     /// Raw bytes, e.g. an audio file for the player to download. The URL's
     /// path must start with /api like every other stub.
-    static func stub(_ method: String, _ path: String, data: Data, contentType: String) {
+    static func stub(_ method: String, _ path: String, data: Data, contentType: String, delay: TimeInterval = 0) {
         lock.withLock {
-            stubs["\(method) /api\(path)"] = Stub(status: 200, body: data, contentType: contentType)
+            stubs["\(method) /api\(path)"] = Stub(status: 200, body: data, contentType: contentType, delay: delay)
         }
     }
 

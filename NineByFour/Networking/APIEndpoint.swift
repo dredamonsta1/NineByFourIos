@@ -25,6 +25,10 @@ nonisolated enum APIEndpoint: Sendable {
 
     // MARK: - Albums (Pillar B commerce)
     case albumStream(id: Int)
+    /// An album's tracks (public metadata, no audio links).
+    case albumTracks(id: Int)
+    /// A signed, purchase-gated stream link for one track.
+    case trackStream(id: Int)
     case albumPreview(id: Int)
     /// Landing/feed new releases (Story 49): drops first, then catalog.
     case newReleases
@@ -146,6 +150,8 @@ nonisolated enum APIEndpoint: Sendable {
 
         // Albums
         case .albumStream(let id): return "/albums/\(id)/stream"
+        case .albumTracks(let id): return "/albums/\(id)/tracks"
+        case .trackStream(let id): return "/tracks/\(id)/stream"
         case .albumPreview(let id): return "/albums/\(id)/preview"
         case .newReleases: return "/albums/new-releases"
         case .artistSample(let artistId): return "/artists/\(artistId)/preview"
@@ -236,7 +242,7 @@ nonisolated enum APIEndpoint: Sendable {
     var requiresAuth: Bool {
         switch self {
         case .requestCode, .verifyCode, .waitlistJoin, .waitlistVerify,
-             .albumPreview, .artistSample, .liveRecordings, .liveRecordingTracks, .videos,
+             .albumPreview, .albumTracks, .artistSample, .liveRecordings, .liveRecordingTracks, .videos,
              .publicFeed, .newReleases, .lyricSongs, .lyricsPage, .recentBars,
              .songCommentsForPost, .songCommentsForAlbum, .songCommentsForTrack, .songCommentsForLive:
             return false
