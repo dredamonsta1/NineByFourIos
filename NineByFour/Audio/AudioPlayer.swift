@@ -104,13 +104,24 @@ final class AudioPlayer {
         let track = queue[queueIndex]
 
         await teardownAudio()
+        // A skip while this track is still downloading starts a newer
+        // generation. When this download then finishes (or fails because the
+        // skip cancelled it), it must not touch the track that replaced it:
+        // before this check a cancelled download set currentTrack = nil.
+        let generation = playbackGeneration
 
         isLoading = true
         errorMessage = nil
         currentTrack = track
 
         do {
-            let localURL = try await download(track.audioUrl)
+            let source = try await Self.playableURL(for: track)
+            guard generation == playbackGeneration else { return }
+            let localURL = try await download(source)
+            guard generation == playbackGeneration else {
+                try? FileManager.default.removeItem(at: localURL)
+                return
+            }
             cachedFile = localURL
             try configureSessionIfNeeded()
             try startPlayback(of: localURL)
@@ -118,11 +129,25 @@ final class AudioPlayer {
             startPositionUpdates()
             updateNowPlaying()
         } catch {
+            guard generation == playbackGeneration else { return }
             errorMessage = "Could not play this track."
             currentTrack = nil
         }
 
         isLoading = false
+    }
+
+    /// Seconds before expiry at which a signed link is replaced.
+    static let refreshMargin: TimeInterval = 120
+
+    /// The track's link, or a fresh one if it expires within `refreshMargin`.
+    /// A failed refresh falls back to the old link rather than giving up.
+    static func playableURL(for track: NowPlayingTrack, now: Date = Date()) async throws -> URL {
+        guard let expires = track.audioUrlExpiresAt, let refresh = track.refreshAudioUrl,
+              expires.timeIntervalSince(now) < refreshMargin else {
+            return track.audioUrl
+        }
+        return (try? await refresh()) ?? track.audioUrl
     }
 
     func togglePlayPause() {

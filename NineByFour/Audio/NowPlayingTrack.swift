@@ -5,7 +5,7 @@ import Foundation
 // through this abstraction. The `id` is a stable identity string
 // (e.g. "feed-post-42", "album-123") so views can check "is the current
 // player playing me?" without knowing what kind of source it is.
-struct NowPlayingTrack: Identifiable, Sendable, Equatable {
+struct NowPlayingTrack: Identifiable, Sendable {
     let id: String
     let title: String
     let subtitle: String?
@@ -14,6 +14,21 @@ struct NowPlayingTrack: Identifiable, Sendable, Equatable {
     /// What a timestamped comment on this track is pinned to. Nil means the
     /// player offers no comment button (nothing on the server to attach to).
     var commentAnchor: SongCommentAnchor? = nil
+    /// When `audioUrl` stops working, for signed links. With
+    /// `refreshAudioUrl`, the player fetches a new link just before playing
+    /// a track whose link is about to run out.
+    var audioUrlExpiresAt: Date? = nil
+    var refreshAudioUrl: (@Sendable () async throws -> URL)? = nil
+}
+
+// Written out because the refresh closure can't be compared: two tracks are
+// the same when everything else matches.
+extension NowPlayingTrack: Equatable {
+    static func == (lhs: NowPlayingTrack, rhs: NowPlayingTrack) -> Bool {
+        lhs.id == rhs.id && lhs.title == rhs.title && lhs.subtitle == rhs.subtitle
+            && lhs.artworkUrl == rhs.artworkUrl && lhs.audioUrl == rhs.audioUrl
+            && lhs.commentAnchor == rhs.commentAnchor && lhs.audioUrlExpiresAt == rhs.audioUrlExpiresAt
+    }
 }
 
 // Builders for each source, so the id scheme and comment anchors live in one
