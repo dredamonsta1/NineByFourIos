@@ -56,6 +56,10 @@ struct HomeTab: View {
                                     .padding(.bottom, 4)
                                 }
 
+                                RecentlyAddedStrip(artists: viewModel.recent) { id in
+                                    selectedArtistId = id
+                                }
+
                                 ForEach(ranking.ranked) { entry in
                                     row(rank: entry.rank, artist: entry.artist)
                                 }
@@ -86,7 +90,9 @@ struct HomeTab: View {
                         .padding(.bottom, 16)
                     }
                     .refreshable {
-                        await viewModel.loadArtists()
+                        async let list: Void = viewModel.loadArtists()
+                        async let recent: Void = viewModel.loadRecent()
+                        _ = await (list, recent)
                     }
                 }
             }
@@ -102,7 +108,9 @@ struct HomeTab: View {
         }
         .task {
             if viewModel.artists.isEmpty {
-                await viewModel.loadArtists()
+                async let list: Void = viewModel.loadArtists()
+                async let recent: Void = viewModel.loadRecent()
+                _ = await (list, recent)
             }
         }
     }
