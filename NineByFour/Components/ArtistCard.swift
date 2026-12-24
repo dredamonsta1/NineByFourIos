@@ -29,8 +29,8 @@ struct ArtistCard: View {
                     }
 
                     HStack(spacing: 12) {
-                        if let state = artist.state, !state.isEmpty {
-                            Label(state, systemImage: "mappin")
+                        if let place = artist.place {
+                            Label(place, systemImage: "mappin")
                                 .font(.caption2)
                                 .foregroundStyle(Color.Theme.textSecondary)
                         }

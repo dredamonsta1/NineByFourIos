@@ -43,10 +43,12 @@ struct ArtistDetailSheet: View {
                                     if let genre = artist.genre, !genre.isEmpty {
                                         InfoChip(icon: "music.note", text: genre)
                                     }
-                                    if let state = artist.state, !state.isEmpty {
-                                        InfoChip(icon: "mappin", text: state)
+                                    if let place = artist.place {
+                                        InfoChip(icon: "mappin", text: place)
                                     }
-                                    if let region = artist.region, !region.isEmpty {
+                                    // Some non-US artists carry their country
+                                    // as the region too; don't show it twice.
+                                    if let region = artist.region, !region.isEmpty, region != artist.place {
                                         InfoChip(icon: "globe", text: region)
                                     }
                                     if let label = artist.label, !label.isEmpty {

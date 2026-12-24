@@ -38,8 +38,10 @@ struct RankedArtistRow: View {
                             Text(genre)
                                 .lineLimit(1)
                         }
-                        if let region = artist.region, !region.isEmpty {
-                            Text("· \(region)")
+                        // Region first ("South"), as before; an artist
+                        // with none shows their state or country.
+                        if let location = nonEmpty(artist.region) ?? artist.place {
+                            Text("· \(location)")
                                 .lineLimit(1)
                         }
                     }
@@ -92,5 +94,10 @@ struct RankedArtistRow: View {
         .frame(width: size, height: size)
         .clipped()
         .cornerRadius(6)
+    }
+
+    private func nonEmpty(_ s: String?) -> String? {
+        guard let s, !s.isEmpty else { return nil }
+        return s
     }
 }
