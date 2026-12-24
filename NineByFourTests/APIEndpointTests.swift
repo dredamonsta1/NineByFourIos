@@ -10,6 +10,7 @@ struct APIEndpointTests {
         (APIEndpoint.removeFromProfileList(artistId: 85), "/profile/list/85", HTTPMethod.DELETE),
         (APIEndpoint.profileList, "/profile/list", HTTPMethod.GET),
         (APIEndpoint.artist(id: 85), "/artists/85", HTTPMethod.GET),
+        (APIEndpoint.recentArtists, "/artists/recent", HTTPMethod.GET),
         (APIEndpoint.reportContent, "/moderation/report", HTTPMethod.POST),
         (APIEndpoint.blockUser(userId: 7), "/moderation/block/7", HTTPMethod.POST),
         (APIEndpoint.unblockUser(userId: 7), "/moderation/block/7", HTTPMethod.DELETE),

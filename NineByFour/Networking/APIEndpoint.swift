@@ -22,6 +22,8 @@ nonisolated enum APIEndpoint: Sendable {
     // MARK: - Artists (read-only on iOS — artist-side management is web)
     case artists
     case artist(id: Int)
+    /// The newest artists, for the Recently added strip (Story 13).
+    case recentArtists
 
     // MARK: - Albums (Pillar B commerce)
     case albumStream(id: Int)
@@ -147,6 +149,7 @@ nonisolated enum APIEndpoint: Sendable {
         // Artists
         case .artists: return "/artists"
         case .artist(let id): return "/artists/\(id)"
+        case .recentArtists: return "/artists/recent"
 
         // Albums
         case .albumStream(let id): return "/albums/\(id)/stream"

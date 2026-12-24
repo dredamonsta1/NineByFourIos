@@ -26,6 +26,9 @@ final class ArtistListViewModel {
     var errorMessage: String?
     var currentPage = 1
     var hasMore = true
+    /// The newest artists (Story 13). Empty if the request fails: the strip
+    /// just doesn't show.
+    var recent: [Artist] = []
 
     private var isLoadingMore = false
 
@@ -98,5 +101,11 @@ final class ArtistListViewModel {
     func loadMore() async {
         guard !isLoadingMore, hasMore else { return }
         await load(page: currentPage + 1, replacing: false)
+    }
+
+    @MainActor
+    func loadRecent() async {
+        let rows: LossyArray<Artist>? = try? await APIClient.shared.request(endpoint: .recentArtists)
+        recent = rows?.elements ?? []
     }
 }
