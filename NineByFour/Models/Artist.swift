@@ -7,6 +7,10 @@ struct Artist: Codable, Identifiable, Sendable {
     var genre: String?
     var count: Int?
     var state: String?
+    /// Set for every artist the server could place (nineByFourApi #183):
+    /// `state` is only ever a US state now, so a non-US artist has a
+    /// country and no state.
+    var country: String?
     var region: String?
     var label: String?
     var imageUrl: String?
@@ -19,6 +23,13 @@ struct Artist: Codable, Identifiable, Sendable {
 
     var id: Int { artistId }
 
+    /// Where the artist is from: their US state, otherwise their country.
+    var place: String? {
+        [state, country]
+            .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty }
+    }
+
     enum CodingKeys: String, CodingKey {
         case artistId = "artist_id"
         case artistName = "artist_name"
@@ -26,6 +37,7 @@ struct Artist: Codable, Identifiable, Sendable {
         case genre
         case count
         case state
+        case country
         case region
         case label
         case imageUrl = "image_url"
