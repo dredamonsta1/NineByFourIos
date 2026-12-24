@@ -38,19 +38,49 @@ struct HomeTab: View {
                                     .padding(.top, 40)
                             }
 
-                            // Rank is positional within the current result
-                            // set, which is what a filtered ranking means:
-                            // "#1 in Drill", not "#1 overall, filtered".
-                            ForEach(Array(viewModel.artists.enumerated()), id: \.element.id) { index, artist in
-                                RankedArtistRow(rank: index + 1, artist: artist) {
-                                    selectedArtistId = artist.artistId
+                            if isSearching {
+                                // A search result isn't a ranking: plain
+                                // list, no wheel.
+                                ForEach(Array(viewModel.artists.enumerated()), id: \.element.id) { index, artist in
+                                    row(rank: index + 1, artist: artist)
                                 }
-                                .padding(.horizontal, 4)
-                                .onAppear {
-                                    if artist.id == viewModel.artists.last?.id {
-                                        Task { await viewModel.loadMore() }
+                            } else {
+                                let ranking = HomeRanking(artists: viewModel.artists)
+
+                                // #1-20 on the wheel, #21 onward in the list
+                                // under it (matches the web landing).
+                                if !ranking.wheel.isEmpty {
+                                    Top20Wheel(entries: ranking.wheel, title: wheelTitle) { artist in
+                                        selectedArtistId = artist.artistId
+                                    }
+                                    .padding(.bottom, 4)
+                                }
+
+                                ForEach(ranking.ranked) { entry in
+                                    row(rank: entry.rank, artist: entry.artist)
+                                }
+
+                                if !ranking.unranked.isEmpty {
+                                    notRankedBreak
+                                    ForEach(ranking.unranked) { entry in
+                                        row(rank: nil, artist: entry.artist)
                                     }
                                 }
+                            }
+
+                            // Loads the next page while it's on screen. A
+                            // marker rather than "the last row appeared":
+                            // a page is 20 artists, so the whole first page
+                            // goes on the wheel and no list row ever appears.
+                            // Re-runs as the list grows, in case one page
+                            // still doesn't push it off screen.
+                            if viewModel.hasMore && !viewModel.artists.isEmpty {
+                                ProgressView()
+                                    .tint(Color.Theme.textSecondary)
+                                    .padding(.vertical, 16)
+                                    .task(id: viewModel.artists.count) {
+                                        await viewModel.loadMore()
+                                    }
                             }
                         }
                         .padding(.bottom, 16)
@@ -74,6 +104,46 @@ struct HomeTab: View {
             if viewModel.artists.isEmpty {
                 await viewModel.loadArtists()
             }
+        }
+    }
+}
+
+extension HomeTab {
+    private var isSearching: Bool {
+        !viewModel.searchText.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private var wheelTitle: String {
+        switch viewModel.filter {
+        case .all: return "Top 20 on StanBox"
+        case .genre(let g): return "Top 20 · \(g)"
+        case .region(let r): return "Top 20 · \(r)"
+        }
+    }
+
+    private func row(rank: Int?, artist: Artist) -> some View {
+        RankedArtistRow(rank: rank, artist: artist) {
+            selectedArtistId = artist.artistId
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private var notRankedBreak: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("NOT RANKED YET")
+                .font(.caption.weight(.semibold))
+                .tracking(0.8)
+                .foregroundStyle(Color.Theme.textPrimary)
+            Text("A–Z · add them to your Top 20 to rank them")
+                .font(.caption2)
+                .foregroundStyle(Color.Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.top, 18)
+        .padding(.bottom, 6)
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color.Theme.borderDefault).frame(height: 1).padding(.horizontal, 16)
         }
     }
 }

@@ -8,7 +8,8 @@ import SwiftUI
 /// the web's landing rework was that the platform IS the leaderboard, and a
 /// numbered list is what says that.
 struct RankedArtistRow: View {
-    let rank: Int
+    /// nil for artists with no clout yet: they're listed A-Z, not ranked.
+    let rank: Int?
     let artist: Artist
     let onTap: () -> Void
 
@@ -18,7 +19,7 @@ struct RankedArtistRow: View {
                 // #1 in chartreuse, matching the shrine and quarterly picks.
                 // Reserved for the top slot only — spending it on every rank
                 // would make it decoration rather than a signal.
-                Text("\(rank)")
+                Text(rank.map { "\($0)" } ?? "")
                     .font(.system(size: rank == 1 ? 17 : 15, weight: .heavy))
                     .foregroundStyle(rank == 1 ? Color.Theme.contrast : Color.Theme.textSecondary)
                     .frame(width: 28, alignment: .trailing)
