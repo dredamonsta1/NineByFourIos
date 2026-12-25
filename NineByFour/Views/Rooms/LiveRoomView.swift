@@ -120,8 +120,38 @@ struct LiveRoomView: View {
                 }
                 .padding(16)
             }
+            // Reactions float up over the stage and chat; taps go through.
+            .overlay {
+                ReactionOverlay(reactions: session.reactions)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            reactionBar
             controls
         }
+    }
+
+    /// One tap sends one reaction to everyone in the room (Story 62).
+    private var reactionBar: some View {
+        HStack(spacing: 4) {
+            ForEach(RoomReactions.all, id: \.self) { emoji in
+                Button {
+                    Task { await session.react(emoji) }
+                } label: {
+                    Text(emoji)
+                        .font(.title3)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("React \(emoji)")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .background(Color.Theme.bgCard)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("React")
     }
 
     private var header: some View {
@@ -338,5 +368,42 @@ private struct FlowLayoutRow<Menu: View>: View {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+}
+
+/// The reactions floating over the room. Each rises and fades over
+/// `RoomReactions.floatSeconds`; with Reduce Motion they fade in place.
+private struct ReactionOverlay: View {
+    let reactions: [FloatingReaction]
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                ForEach(reactions) { reaction in
+                    FloatingEmoji(reaction: reaction, height: geo.size.height)
+                        .position(x: geo.size.width * reaction.x, y: geo.size.height - 24)
+                }
+            }
+        }
+        .clipped()
+    }
+}
+
+private struct FloatingEmoji: View {
+    let reaction: FloatingReaction
+    let height: CGFloat
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var risen = false
+
+    var body: some View {
+        Text(reaction.emoji)
+            .font(.system(size: reaction.isMine ? 38 : 32))
+            .offset(y: risen && !reduceMotion ? -height * 0.7 : 0)
+            .scaleEffect(risen || reduceMotion ? 1 : 0.6)
+            .opacity(risen ? 0 : 1)
+            .onAppear {
+                withAnimation(.easeOut(duration: RoomReactions.floatSeconds)) { risen = true }
+            }
     }
 }

@@ -48,6 +48,8 @@ final class LiveRoomSession {
     private(set) var listeners: [RoomPerson] = []
     private(set) var chat: [RoomChatLine] = []
     private(set) var handsUp: Set<String> = []
+    /// Reactions floating over the stage right now (Story 62).
+    private(set) var reactions: [FloatingReaction] = []
     private(set) var myHandUp = false
     /// Our role from the token metadata: "host", "speaker" or "listener".
     private(set) var myRole = "listener"
@@ -67,6 +69,8 @@ final class LiveRoomSession {
     private let room = Room()
     private var myUsername = ""
     private var delegateBridge: RoomDelegateBridge?
+    private var myReactionLimit = RoomRateLimiter()
+    private var othersReactionLimit = RoomRateLimiter()
 
     func join(_ target: LiveRoom, myUsername: String) async {
         guard phase == .idle || phase.isOver else { return }
@@ -74,6 +78,7 @@ final class LiveRoomSession {
         liveRoom = target
         self.myUsername = myUsername
         chat = []
+        reactions = []
         handsUp = []
         myHandUp = false
         myRole = "listener"
@@ -184,6 +189,16 @@ final class LiveRoomSession {
         await send(.chat(username: myUsername, text: capped))
     }
 
+    /// Tap a reaction: it floats on your screen at once and goes to the room.
+    /// Returns false when it's not a room reaction or you're over the limit.
+    @discardableResult
+    func react(_ emoji: String) async -> Bool {
+        guard phase == .connected, RoomReactions.all.contains(emoji), myReactionLimit.allow("me") else { return false }
+        float(emoji, isMine: true)
+        await send(.reaction(emoji: emoji), reliable: false)
+        return true
+    }
+
     func toggleHand() async {
         guard phase == .connected else { return }
         myHandUp.toggle()
@@ -243,6 +258,9 @@ final class LiveRoomSession {
         case .handDenied(let target):
             if target == room.localParticipant.identity?.stringValue { myHandUp = false }
             handsUp.remove(target)
+        case .reaction(let emoji):
+            guard let identity, othersReactionLimit.allow(identity) else { return }
+            float(emoji, isMine: false)
         }
     }
 
@@ -284,11 +302,26 @@ final class LiveRoomSession {
         )
     }
 
-    private func send(_ message: RoomMessage) async {
+    /// Reactions go out unreliable: a dropped one doesn't matter, and they
+    /// shouldn't queue up behind (or hold up) chat.
+    private func send(_ message: RoomMessage, reliable: Bool = true) async {
         try? await room.localParticipant.publish(
             data: message.encoded(),
-            options: DataPublishOptions(reliable: true)
+            options: DataPublishOptions(reliable: reliable)
         )
+    }
+
+    /// Shows a reaction, then removes it once it has floated away.
+    func float(_ emoji: String, isMine: Bool) {
+        let reaction = FloatingReaction(emoji: emoji, x: Double.random(in: 0.1...0.9), isMine: isMine)
+        reactions.append(reaction)
+        if reactions.count > RoomReactions.maxOnScreen {
+            reactions.removeFirst(reactions.count - RoomReactions.maxOnScreen)
+        }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(RoomReactions.floatSeconds))
+            self?.reactions.removeAll { $0.id == reaction.id }
+        }
     }
 
     private func loadBlockedUsers() async {

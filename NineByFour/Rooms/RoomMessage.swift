@@ -7,12 +7,15 @@ import Foundation
 ///     {"type":"chat","payload":{"username":"andrew3","text":"🔥"}}
 ///     {"type":"raise_hand"}   {"type":"lower_hand"}
 ///     {"type":"hand_approved","payload":{"identity":"12"}}
+///     {"type":"reaction","payload":{"emoji":"🔥"}}
 enum RoomMessage: Equatable, Sendable {
     case chat(username: String, text: String)
     case raiseHand
     case lowerHand
     case handApproved(identity: String)
     case handDenied(identity: String)
+    /// One of `RoomReactions.all`, floating over the stage (Story 62).
+    case reaction(emoji: String)
 
     private struct Wire: Codable {
         let type: String
@@ -23,6 +26,7 @@ enum RoomMessage: Equatable, Sendable {
         var username: String?
         var text: String?
         var identity: String?
+        var emoji: String?
     }
 
     /// The longest chat message we'll send or show. Keeps one participant
@@ -42,6 +46,8 @@ enum RoomMessage: Equatable, Sendable {
             wire = Wire(type: "hand_approved", payload: Payload(identity: identity))
         case .handDenied(let identity):
             wire = Wire(type: "hand_denied", payload: Payload(identity: identity))
+        case .reaction(let emoji):
+            wire = Wire(type: "reaction", payload: Payload(emoji: emoji))
         }
         return (try? JSONEncoder().encode(wire)) ?? Data()
     }
@@ -59,6 +65,10 @@ enum RoomMessage: Equatable, Sendable {
         case "lower_hand": return .lowerHand
         case "hand_approved": return wire.payload?.identity.map { .handApproved(identity: $0) }
         case "hand_denied": return wire.payload?.identity.map { .handDenied(identity: $0) }
+        case "reaction":
+            // Only the room's own reactions, so the message can't carry text.
+            guard let emoji = wire.payload?.emoji, RoomReactions.all.contains(emoji) else { return nil }
+            return .reaction(emoji: emoji)
         default: return nil
         }
     }
