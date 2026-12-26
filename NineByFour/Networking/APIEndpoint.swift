@@ -134,6 +134,13 @@ nonisolated enum APIEndpoint: Sendable {
     case events
     case createEvent
     case deleteEvent(id: Int)
+    // Story 63: near me, one event, RSVPs
+    case eventsNearby
+    case event(id: Int)
+    case rsvpEvent(id: Int)
+    case cancelRsvp(id: Int)
+    case eventRsvps(id: Int)
+    case decideRsvp(eventId: Int, userId: Int)
 
     var path: String {
         switch self {
@@ -239,6 +246,11 @@ nonisolated enum APIEndpoint: Sendable {
         case .events: return "/events"
         case .createEvent: return "/events"
         case .deleteEvent(let id): return "/events/\(id)"
+        case .eventsNearby: return "/events/nearby"
+        case .event(let id): return "/events/\(id)"
+        case .rsvpEvent(let id), .cancelRsvp(let id): return "/events/\(id)/rsvp"
+        case .eventRsvps(let id): return "/events/\(id)/rsvps"
+        case .decideRsvp(let eventId, let userId): return "/events/\(eventId)/rsvps/\(userId)"
         }
     }
 
@@ -247,7 +259,8 @@ nonisolated enum APIEndpoint: Sendable {
         case .requestCode, .verifyCode, .waitlistJoin, .waitlistVerify,
              .albumPreview, .albumTracks, .artistSample, .liveRecordings, .liveRecordingTracks, .videos,
              .publicFeed, .newReleases, .lyricSongs, .lyricsPage, .recentBars,
-             .songCommentsForPost, .songCommentsForAlbum, .songCommentsForTrack, .songCommentsForLive:
+             .songCommentsForPost, .songCommentsForAlbum, .songCommentsForTrack, .songCommentsForLive,
+             .eventsNearby, .event:
             return false
         default:
             return true
@@ -262,6 +275,9 @@ nonisolated enum APIEndpoint: Sendable {
         // Signed in, the lyrics pages hide blocked users' notes and mark
         // which notes you upvoted.
         case .videos, .lyricsPage, .recentBars: return true
+        // Signed in, events show addresses kept for signed-in users and
+        // approved guests, and your own RSVP.
+        case .eventsNearby, .event: return true
         default: return false
         }
     }
@@ -276,16 +292,17 @@ nonisolated enum APIEndpoint: Sendable {
              .waitlistJoin, .waitlistVerify, .createEvent,
              .blockUser, .reportContent, .musicPersonality,
              .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom,
-             .annotateLine, .voteAnnotation, .createSongComment:
+             .annotateLine, .voteAnnotation, .createSongComment,
+             .rsvpEvent:
             return .POST
 
-        case .markConversationRead, .musicPersonalityVisibility:
+        case .markConversationRead, .musicPersonalityVisibility, .decideRsvp:
             return .PATCH
 
         case .deleteFeedPost, .deleteImagePost,
              .removeFromProfileList, .unfollow,
              .deleteEvent, .deleteAccount, .unblockUser,
-             .unvoteAnnotation, .deleteAnnotation:
+             .unvoteAnnotation, .deleteAnnotation, .cancelRsvp:
             return .DELETE
 
         default:

@@ -6,6 +6,9 @@ struct DiscoverTab: View {
     @State private var eventsViewModel = EventsViewModel()
     @State private var selectedVideo: PlatformVideo?
     @State private var showEventCreator = false
+    // Story 63: Upcoming or Near me
+    @State private var nearbyViewModel = NearbyEventsViewModel()
+    @State private var eventsNearMe = false
 
     var body: some View {
         NavigationStack {
@@ -44,7 +47,24 @@ struct DiscoverTab: View {
                             releasesSection
                         }
                     case .events:
-                        if eventsViewModel.isLoading && eventsViewModel.events.isEmpty {
+                        Picker("Events", selection: $eventsNearMe) {
+                            Text("Upcoming").tag(false)
+                            Text("Near me").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                        if let note = eventsViewModel.postedNote {
+                            Text(note)
+                                .font(.footnote)
+                                .foregroundStyle(Color.Theme.textPrimary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 8)
+                        }
+                        if eventsNearMe {
+                            NearbyEventsView(viewModel: nearbyViewModel, currentUserId: authManager.currentUser?.id)
+                        } else if eventsViewModel.isLoading && eventsViewModel.events.isEmpty {
                             LoadingStateView()
                         } else if let error = eventsViewModel.errorMessage, eventsViewModel.events.isEmpty {
                             ErrorStateView(message: error) {
@@ -232,10 +252,10 @@ struct DiscoverTab: View {
                     ForEach(eventsViewModel.events) { event in
                         EventCard(
                             event: event,
-                            currentUserId: authManager.currentUser?.id
-                        ) {
-                            Task { await eventsViewModel.deleteEvent(id: event.id) }
-                        }
+                            currentUserId: authManager.currentUser?.id,
+                            onDelete: { Task { await eventsViewModel.deleteEvent(id: event.id) } },
+                            onChange: { eventsViewModel.replace($0) }
+                        )
                     }
                 }
             }
