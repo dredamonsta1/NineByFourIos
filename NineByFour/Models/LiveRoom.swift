@@ -12,6 +12,9 @@ struct LiveRoom: Decodable, Identifiable, Sendable, Hashable {
     let participantCount: Int?
     let status: String?
     let createdAt: String?
+    /// The host's artist, when the host is a verified artist: their custom
+    /// emotes are used in the room (Story 62b).
+    var hostArtistId: Int?
 
     var id: Int { roomId }
 
@@ -22,7 +25,27 @@ struct LiveRoom: Decodable, Identifiable, Sendable, Hashable {
         case hostUsername = "host_username"
         case participantCount = "participant_count"
         case createdAt = "created_at"
+        case hostArtistId = "host_artist_id"
     }
+}
+
+/// A verified artist's custom emote (Story 62b). GET /artists/:id/emotes.
+struct ArtistEmote: Decodable, Identifiable, Sendable, Equatable, Hashable {
+    let emoteId: Int
+    let code: String
+    let imageUrl: String
+
+    var id: Int { emoteId }
+
+    enum CodingKeys: String, CodingKey {
+        case emoteId = "emote_id"
+        case code
+        case imageUrl = "image_url"
+    }
+}
+
+struct ArtistEmotesResponse: Decodable, Sendable {
+    let emotes: [ArtistEmote]
 }
 
 /// POST /api/rooms/:id/token. Everyone but the host joins as a listener:

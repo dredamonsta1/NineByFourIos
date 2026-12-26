@@ -26,7 +26,9 @@ enum RoomReactions {
 /// One reaction floating over the stage.
 struct FloatingReaction: Identifiable, Equatable {
     let id = UUID()
-    let emoji: String
+    var emoji: String?
+    /// The host's custom emote instead of an emoji (Story 62b).
+    var emote: ArtistEmote? = nil
     /// Horizontal position, 0...1 across the stage.
     let x: Double
     let isMine: Bool
@@ -53,5 +55,31 @@ struct RoomRateLimiter {
         recent.append(now)
         hits[key] = recent
         return true
+    }
+}
+
+/// Story 62b: ":code:" in chat becomes the host's emote. Only codes the host
+/// has; anything else stays text.
+enum ChatEmotes {
+    enum Part: Equatable {
+        case text(String)
+        case emote(ArtistEmote)
+    }
+
+    static func split(_ text: String, emotes: [ArtistEmote]) -> [Part] {
+        guard !emotes.isEmpty, let regex = try? NSRegularExpression(pattern: ":([A-Za-z0-9_]{2,20}):") else { return [.text(text)] }
+        let byCode = Dictionary(emotes.map { ($0.code, $0) }, uniquingKeysWith: { a, _ in a })
+        var parts: [Part] = []
+        var last = text.startIndex
+        let ns = text as NSString
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            guard let whole = Range(match.range, in: text), let codeRange = Range(match.range(at: 1), in: text),
+                  let emote = byCode[text[codeRange].lowercased()] else { continue }
+            if last < whole.lowerBound { parts.append(.text(String(text[last..<whole.lowerBound]))) }
+            parts.append(.emote(emote))
+            last = whole.upperBound
+        }
+        if last < text.endIndex { parts.append(.text(String(text[last...]))) }
+        return parts.isEmpty ? [.text(text)] : parts
     }
 }

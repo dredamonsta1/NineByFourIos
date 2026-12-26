@@ -20,6 +20,8 @@ struct RoomChatLine: Identifiable, Equatable {
     let from: String
     let text: String
     let isMe: Bool
+    /// The sender may use the host's emotes, so ":code:" shows as the emote.
+    var mayEmote: Bool = false
 }
 
 /// A joined live room. Wraps a LiveKit `Room` and turns its callbacks into
@@ -50,6 +52,10 @@ final class LiveRoomSession {
     private(set) var handsUp: Set<String> = []
     /// Reactions floating over the stage right now (Story 62).
     private(set) var reactions: [FloatingReaction] = []
+    /// The host's custom emotes (Story 62b), and whether we may send them:
+    /// the server says so in our signed room metadata.
+    private(set) var hostEmotes: [ArtistEmote] = []
+    private(set) var canEmote = false
     private(set) var myHandUp = false
     /// Our role from the token metadata: "host", "speaker" or "listener".
     private(set) var myRole = "listener"
@@ -79,6 +85,8 @@ final class LiveRoomSession {
         self.myUsername = myUsername
         chat = []
         reactions = []
+        hostEmotes = []
+        canEmote = false
         handsUp = []
         myHandUp = false
         myRole = "listener"
@@ -101,6 +109,7 @@ final class LiveRoomSession {
             try await room.connect(url: join.livekitUrl, token: join.token)
             phase = .connected
             refresh()
+            await loadHostEmotes(artistId: join.room.hostArtistId)
         } catch let APIError.httpError(statusCode, _) where statusCode == 410 {
             phase = .ended("This room has ended.")
         } catch {
@@ -185,7 +194,7 @@ final class LiveRoomSession {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, phase == .connected else { return }
         let capped = String(trimmed.prefix(RoomMessage.maxChatLength))
-        chat.append(RoomChatLine(from: myUsername, text: capped, isMe: true))
+        chat.append(RoomChatLine(from: myUsername, text: capped, isMe: true, mayEmote: canEmote))
         await send(.chat(username: myUsername, text: capped))
     }
 
@@ -197,6 +206,27 @@ final class LiveRoomSession {
         float(emoji, isMine: true)
         await send(.reaction(emoji: emoji), reliable: false)
         return true
+    }
+
+    /// Send one of the host's emotes as a reaction (Story 62b).
+    @discardableResult
+    func reactEmote(_ code: String) async -> Bool {
+        guard phase == .connected, canEmote, let emote = hostEmotes.first(where: { $0.code == code }),
+              myReactionLimit.allow("me") else { return false }
+        float(emote: emote, isMine: true)
+        await send(.emoteReaction(code: code), reliable: false)
+        return true
+    }
+
+    func emote(for code: String) -> ArtistEmote? { hostEmotes.first { $0.code == code } }
+
+    func setHostEmotes(_ emotes: [ArtistEmote]) { hostEmotes = emotes }
+
+    private func loadHostEmotes(artistId: Int?) async {
+        guard let artistId else { return }
+        if let res: ArtistEmotesResponse = try? await APIClient.shared.request(endpoint: .artistEmotes(artistId: artistId)) {
+            hostEmotes = res.emotes
+        }
     }
 
     func toggleHand() async {
@@ -220,6 +250,7 @@ final class LiveRoomSession {
         let local = room.localParticipant
         let localMeta = RoomParticipantMeta.parse(local.metadata)
         applyMyRole(localMeta.role, canPublish: local.permissions.canPublish)
+        canEmote = localMeta.emotes
         people.append(person(local, meta: localMeta, isMe: true))
 
         for participant in room.remoteParticipants.values {
@@ -239,12 +270,14 @@ final class LiveRoomSession {
         handsUp = handsUp.filter { id in people.contains { $0.id == id } }
     }
 
-    func received(_ data: Data, fromIdentity identity: String?) {
+    /// `senderMayEmote`: the sender's server-signed metadata allows the
+    /// host's emotes. Emotes from anyone else aren't shown.
+    func received(_ data: Data, fromIdentity identity: String?, senderMayEmote: Bool = false) {
         guard let message = RoomMessage.decode(data) else { return }
         if let identity, let userId = Int(identity), blockedUserIds.contains(userId) { return }
         switch message {
         case .chat(let username, let text):
-            chat.append(RoomChatLine(from: username, text: text, isMe: false))
+            chat.append(RoomChatLine(from: username, text: text, isMe: false, mayEmote: senderMayEmote))
             if chat.count > 200 { chat.removeFirst(chat.count - 200) }
         case .raiseHand:
             if let identity { handsUp.insert(identity) }
@@ -261,6 +294,10 @@ final class LiveRoomSession {
         case .reaction(let emoji):
             guard let identity, othersReactionLimit.allow(identity) else { return }
             float(emoji, isMine: false)
+        case .emoteReaction(let code):
+            guard senderMayEmote, let identity, let emote = emote(for: code),
+                  othersReactionLimit.allow(identity) else { return }
+            float(emote: emote, isMine: false)
         }
     }
 
@@ -313,7 +350,14 @@ final class LiveRoomSession {
 
     /// Shows a reaction, then removes it once it has floated away.
     func float(_ emoji: String, isMine: Bool) {
-        let reaction = FloatingReaction(emoji: emoji, x: Double.random(in: 0.1...0.9), isMine: isMine)
+        add(FloatingReaction(emoji: emoji, x: Double.random(in: 0.1...0.9), isMine: isMine))
+    }
+
+    func float(emote: ArtistEmote, isMine: Bool) {
+        add(FloatingReaction(emoji: nil, emote: emote, x: Double.random(in: 0.1...0.9), isMine: isMine))
+    }
+
+    private func add(_ reaction: FloatingReaction) {
         reactions.append(reaction)
         if reactions.count > RoomReactions.maxOnScreen {
             reactions.removeFirst(reactions.count - RoomReactions.maxOnScreen)
@@ -371,7 +415,8 @@ final class RoomDelegateBridge: NSObject, RoomDelegate, @unchecked Sendable {
 
     nonisolated func room(_ room: Room, participant: RemoteParticipant?, didReceiveData data: Data, forTopic topic: String, encryptionType: EncryptionType) {
         let identity = participant?.identity?.stringValue
-        Task { @MainActor [weak session] in session?.received(data, fromIdentity: identity) }
+        let mayEmote = RoomParticipantMeta.parse(participant?.metadata).emotes
+        Task { @MainActor [weak session] in session?.received(data, fromIdentity: identity, senderMayEmote: mayEmote) }
     }
 
     nonisolated func room(_ room: Room, didDisconnectWithError error: LiveKitError?) {
