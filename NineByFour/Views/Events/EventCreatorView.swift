@@ -27,6 +27,27 @@ struct EventCreatorView: View {
                         field(label: "Time (e.g. 9:00 PM)", text: $viewModel.newTime, placeholder: "Optional")
                         field(label: "Venue", text: $viewModel.newVenue, placeholder: "Optional")
                         field(label: "City", text: $viewModel.newCity, placeholder: "Optional")
+                        Text("Venue name and city are shown to everyone.")
+                            .font(.caption2)
+                            .foregroundStyle(Color.Theme.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        field(label: "Street address (for the Near me map)", text: $viewModel.newAddress, placeholder: "Optional")
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Who sees the address")
+                                .font(.caption)
+                                .foregroundStyle(Color.Theme.textSecondary)
+                            Picker("Who sees the address", selection: $viewModel.newVisibility) {
+                                Text("Everyone").tag("public")
+                                Text("Signed-in users only").tag("signed_in")
+                                Text("Only guests I approve (RSVP)").tag("approved")
+                            }
+                            .pickerStyle(.menu)
+                            .tint(Color.Theme.accentLight)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        field(label: "Ticket link", text: $viewModel.newTicketUrl, placeholder: "Optional")
 
                         if let error = viewModel.errorMessage {
                             Text(error)
