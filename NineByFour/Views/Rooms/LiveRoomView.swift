@@ -17,6 +17,7 @@ struct LiveRoomView: View {
     @State private var reportTarget: RoomPerson?
     @State private var blockTarget: RoomPerson?
     @State private var confirmEnd = false
+    @State private var emoteLockedTip = false
 
     var body: some View {
         NavigationStack {
@@ -133,6 +134,53 @@ struct LiveRoomView: View {
 
     /// One tap sends one reaction to everyone in the room (Story 62).
     private var reactionBar: some View {
+        VStack(spacing: 2) {
+            if !session.hostEmotes.isEmpty {
+                emoteRow
+            }
+            emojiRow
+        }
+        .background(Color.Theme.bgCard)
+    }
+
+    /// The host's custom emotes (Story 62b). Fans with the host in their Top
+    /// 20 can send them; everyone else sees them locked, with why.
+    private var emoteRow: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(session.hostEmotes) { emote in
+                    Button {
+                        if session.canEmote {
+                            Task { await session.reactEmote(emote.code) }
+                        } else {
+                            emoteLockedTip = true
+                        }
+                    } label: {
+                        CachedAsyncImage(url: URL(string: emote.imageUrl), cornerRadius: 4)
+                            .frame(width: 30, height: 30)
+                            .opacity(session.canEmote ? 1 : 0.35)
+                            .overlay(alignment: .bottomTrailing) {
+                                if !session.canEmote {
+                                    Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(Color.Theme.textSecondary)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(session.canEmote ? "React :\(emote.code):" : ":\(emote.code): is locked")
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
+        }
+        .scrollIndicators(.hidden)
+        .alert("Top 20 fans only", isPresented: $emoteLockedTip) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Add \(session.liveRoom?.hostUsername ?? room.hostUsername ?? "the host")'s artist page to your Top 20 to use these emotes.")
+        }
+    }
+
+    private var emojiRow: some View {
         HStack(spacing: 4) {
             ForEach(RoomReactions.all, id: \.self) { emoji in
                 Button {
@@ -149,7 +197,6 @@ struct LiveRoomView: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
-        .background(Color.Theme.bgCard)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("React")
     }
@@ -199,10 +246,30 @@ struct LiveRoomView: View {
                     .foregroundStyle(Color.Theme.textSecondary)
             }
             ForEach(session.chat) { line in
-                (Text(line.from).bold().foregroundColor(line.isMe ? Color.Theme.contrast : Color.Theme.accentLight)
-                 + Text("  \(line.text)").foregroundColor(Color.Theme.textPrimary))
+                let parts = line.mayEmote ? ChatEmotes.split(line.text, emotes: session.hostEmotes) : [.text(line.text)]
+                if parts.contains(where: { if case .emote = $0 { return true } else { return false } }) {
+                    // A line with the host's emotes in it.
+                    HStack(alignment: .center, spacing: 3) {
+                        Text(line.from).bold().foregroundStyle(line.isMe ? Color.Theme.contrast : Color.Theme.accentLight)
+                        ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                            switch part {
+                            case .text(let t):
+                                Text(t).foregroundStyle(Color.Theme.textPrimary)
+                            case .emote(let emote):
+                                CachedAsyncImage(url: URL(string: emote.imageUrl), cornerRadius: 3)
+                                    .frame(width: 22, height: 22)
+                                    .accessibilityLabel(":\(emote.code):")
+                            }
+                        }
+                    }
                     .font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    (Text(line.from).bold().foregroundColor(line.isMe ? Color.Theme.contrast : Color.Theme.accentLight)
+                     + Text("  \(line.text)").foregroundColor(Color.Theme.textPrimary))
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
     }
@@ -397,8 +464,15 @@ private struct FloatingEmoji: View {
     @State private var risen = false
 
     var body: some View {
-        Text(reaction.emoji)
-            .font(.system(size: reaction.isMine ? 38 : 32))
+        Group {
+            if let emote = reaction.emote {
+                CachedAsyncImage(url: URL(string: emote.imageUrl), cornerRadius: 4)
+                    .frame(width: reaction.isMine ? 42 : 36, height: reaction.isMine ? 42 : 36)
+            } else {
+                Text(reaction.emoji ?? "")
+                    .font(.system(size: reaction.isMine ? 38 : 32))
+            }
+        }
             .offset(y: risen && !reduceMotion ? -height * 0.7 : 0)
             .scaleEffect(risen || reduceMotion ? 1 : 0.6)
             .opacity(risen ? 0 : 1)

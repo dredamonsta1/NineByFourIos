@@ -8,6 +8,7 @@ import Foundation
 ///     {"type":"raise_hand"}   {"type":"lower_hand"}
 ///     {"type":"hand_approved","payload":{"identity":"12"}}
 ///     {"type":"reaction","payload":{"emoji":"🔥"}}
+///     {"type":"reaction","payload":{"emote":"fire"}}   (Story 62b)
 enum RoomMessage: Equatable, Sendable {
     case chat(username: String, text: String)
     case raiseHand
@@ -16,6 +17,9 @@ enum RoomMessage: Equatable, Sendable {
     case handDenied(identity: String)
     /// One of `RoomReactions.all`, floating over the stage (Story 62).
     case reaction(emoji: String)
+    /// One of the host's custom emotes, by code. Only shown when the code is
+    /// one of the host's and the sender's room metadata allows emotes.
+    case emoteReaction(code: String)
 
     private struct Wire: Codable {
         let type: String
@@ -27,6 +31,7 @@ enum RoomMessage: Equatable, Sendable {
         var text: String?
         var identity: String?
         var emoji: String?
+        var emote: String?
     }
 
     /// The longest chat message we'll send or show. Keeps one participant
@@ -48,6 +53,8 @@ enum RoomMessage: Equatable, Sendable {
             wire = Wire(type: "hand_denied", payload: Payload(identity: identity))
         case .reaction(let emoji):
             wire = Wire(type: "reaction", payload: Payload(emoji: emoji))
+        case .emoteReaction(let code):
+            wire = Wire(type: "reaction", payload: Payload(emote: code))
         }
         return (try? JSONEncoder().encode(wire)) ?? Data()
     }
@@ -67,8 +74,13 @@ enum RoomMessage: Equatable, Sendable {
         case "hand_denied": return wire.payload?.identity.map { .handDenied(identity: $0) }
         case "reaction":
             // Only the room's own reactions, so the message can't carry text.
-            guard let emoji = wire.payload?.emoji, RoomReactions.all.contains(emoji) else { return nil }
-            return .reaction(emoji: emoji)
+            if let emoji = wire.payload?.emoji {
+                return RoomReactions.all.contains(emoji) ? .reaction(emoji: emoji) : nil
+            }
+            if let code = wire.payload?.emote, code.range(of: "^[a-z0-9_]{2,20}$", options: .regularExpression) != nil {
+                return .emoteReaction(code: code)
+            }
+            return nil
         default: return nil
         }
     }
@@ -80,6 +92,9 @@ struct RoomParticipantMeta: Equatable, Sendable {
     let role: String
     let userId: Int?
     let username: String?
+    /// May send the host's custom emotes (the host, and fans with the host in
+    /// their Top 20). Set by the server in the signed token (Story 62b).
+    var emotes: Bool = false
 
     var isOnStage: Bool { role == "host" || role == "speaker" }
 
@@ -91,6 +106,7 @@ struct RoomParticipantMeta: Equatable, Sendable {
         let userId = (json["userId"] as? Int) ?? (json["userId"] as? String).flatMap(Int.init)
         return RoomParticipantMeta(role: json["role"] as? String ?? "listener",
                                    userId: userId,
-                                   username: json["username"] as? String)
+                                   username: json["username"] as? String,
+                                   emotes: json["emotes"] as? Bool == true)
     }
 }
