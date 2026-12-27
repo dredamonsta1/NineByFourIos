@@ -41,16 +41,6 @@ struct RegisterView: View {
                         .foregroundStyle(Color.Theme.textSecondary)
                         .multilineTextAlignment(.center)
 
-                    if viewModel.otpStep == .email, let spots = viewModel.signupStatus.spotsLeftText {
-                        Text("\(spots). StanBox goes invite-only when they're gone.")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.Theme.contrast)
-                            .multilineTextAlignment(.center)
-                            .padding(10)
-                            .frame(maxWidth: .infinity)
-                            .background(Color.Theme.contrast.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
 
                     if let error = viewModel.errorMessage {
                         Text(error)

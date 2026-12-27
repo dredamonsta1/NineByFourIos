@@ -7,19 +7,15 @@ import Testing
 // invite code is back.
 
 struct SignupStatusTests {
-    @Test func readsTheCountdown() throws {
+    @Test func readsWhetherSignupIsOpen() throws {
         let open = try JSONDecoder().decode(SignupStatus.self, from: Data(#"{"mode":"open","cap":200,"remaining":143,"invite_required":false}"#.utf8))
         #expect(open.isOpen)
-        #expect(open.spotsLeftText == "143 spots left")
-
-        let last = SignupStatus(mode: "open", cap: 200, remaining: 1, inviteRequired: false)
-        #expect(last.spotsLeftText == "Last spot left")
+        #expect(!open.inviteRequired)
     }
 
-    @Test func invitesOnlyHaveNoCountdown() throws {
+    @Test func inviteOnlyIsNotOpen() throws {
         let invite = try JSONDecoder().decode(SignupStatus.self, from: Data(#"{"mode":"invite","cap":200,"remaining":null,"invite_required":true}"#.utf8))
         #expect(!invite.isOpen)
-        #expect(invite.spotsLeftText == nil)
         #expect(APIEndpoint.signupStatus.path == "/auth/signup-status")
         #expect(APIEndpoint.signupStatus.requiresAuth == false)
     }

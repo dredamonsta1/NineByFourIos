@@ -6,8 +6,8 @@ import SwiftUI
 /// bare links this replaced didn't say any of that, so beta testers went
 /// straight to Create account and hit a rejection at the last step.
 ///
-/// Story 48: while signup is open to anyone, it's one step instead, with the
-/// open spots left.
+/// Story 48: while signup is open to anyone, it's one step instead. (The
+/// 200-spot limit isn't announced.)
 struct NewHereGuide: View {
     @State private var status: SignupStatus = .inviteOnly
 
@@ -39,11 +39,6 @@ struct NewHereGuide: View {
             Text("Anyone can join right now: your email, a code, a username.")
                 .font(.footnote)
                 .foregroundStyle(Color.Theme.textSecondary)
-            if let spots = status.spotsLeftText {
-                Text("\(spots). StanBox goes invite-only when they're gone.")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.Theme.contrast)
-            }
             NavigationLink {
                 RegisterView()
             } label: {
