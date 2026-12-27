@@ -19,12 +19,6 @@ struct SignupStatus: Decodable, Sendable, Equatable {
 
     var isOpen: Bool { mode == "open" && !inviteRequired }
 
-    /// "143 spots left"
-    var spotsLeftText: String? {
-        guard isOpen, let remaining else { return nil }
-        return remaining == 1 ? "Last spot left" : "\(remaining) spots left"
-    }
-
     static func load() async -> SignupStatus {
         (try? await APIClient.shared.request(endpoint: .signupStatus)) ?? .inviteOnly
     }
