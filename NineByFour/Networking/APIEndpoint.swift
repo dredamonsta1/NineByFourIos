@@ -136,6 +136,8 @@ nonisolated enum APIEndpoint: Sendable {
     case deleteEvent(id: Int)
     // Story 63: near me, one event, RSVPs
     case eventsNearby
+    // Story 48
+    case signupStatus
     // Story 62b
     case artistEmotes(artistId: Int)
     case event(id: Int)
@@ -249,6 +251,7 @@ nonisolated enum APIEndpoint: Sendable {
         case .createEvent: return "/events"
         case .deleteEvent(let id): return "/events/\(id)"
         case .eventsNearby: return "/events/nearby"
+        case .signupStatus: return "/auth/signup-status"
         case .artistEmotes(let artistId): return "/artists/\(artistId)/emotes"
         case .event(let id): return "/events/\(id)"
         case .rsvpEvent(let id), .cancelRsvp(let id): return "/events/\(id)/rsvp"
@@ -263,7 +266,7 @@ nonisolated enum APIEndpoint: Sendable {
              .albumPreview, .albumTracks, .artistSample, .liveRecordings, .liveRecordingTracks, .videos,
              .publicFeed, .newReleases, .lyricSongs, .lyricsPage, .recentBars,
              .songCommentsForPost, .songCommentsForAlbum, .songCommentsForTrack, .songCommentsForLive,
-             .eventsNearby, .event, .artistEmotes:
+             .eventsNearby, .event, .artistEmotes, .signupStatus:
             return false
         default:
             return true
