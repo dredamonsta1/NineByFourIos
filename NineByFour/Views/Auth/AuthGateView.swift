@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AuthGateView: View {
     @Environment(AuthManager.self) private var authManager
+    @Environment(PendingInvite.self) private var pendingInvite
 
     /// Nil until we have asked the server how many artists this user has.
     /// Deciding before that would flash the welcome screen at people who
@@ -22,8 +23,13 @@ struct AuthGateView: View {
                     MainTabView()
                 }
             } else {
+                @Bindable var invite = pendingInvite
                 NavigationStack {
                     LoginView()
+                        // An invite link opens signup with the code filled in.
+                        .navigationDestination(isPresented: $invite.showSignup) {
+                            RegisterView(inviteCode: pendingInvite.code)
+                        }
                 }
             }
         }
@@ -32,6 +38,8 @@ struct AuthGateView: View {
             // different account signing in on the same device would reuse the
             // previous verdict.
             if isAuthed {
+                // The account exists now; the invite has done its job.
+                pendingInvite.clear()
                 needsOnboarding = nil
             } else {
                 OnboardingState.reset()

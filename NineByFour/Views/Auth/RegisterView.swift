@@ -15,8 +15,20 @@ import SwiftUI
 /// there's no separate register round trip.
 struct RegisterView: View {
     @Environment(AuthManager.self) private var authManager
-    @State private var viewModel = AuthViewModel()
+    @State private var viewModel: AuthViewModel
+    @State private var invite: InviteInfo?
     @FocusState private var focusedField: Field?
+
+    /// From an invite link (onstanbox.com/i/CODE): filled in, and the screen
+    /// says who invited them.
+    private let linkInviteCode: String?
+
+    init(inviteCode: String? = nil) {
+        let vm = AuthViewModel()
+        if let inviteCode { vm.inviteCode = inviteCode }
+        _viewModel = State(initialValue: vm)
+        linkInviteCode = inviteCode
+    }
 
     private enum Field { case email, username, invite, code }
 
@@ -32,9 +44,20 @@ struct RegisterView: View {
                         .font(.title.bold())
                         .foregroundStyle(Color.Theme.textPrimary)
 
+                    if let invite, viewModel.otpStep == .email {
+                        Label(invite.headline, systemImage: "envelope.open.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.Theme.contrast)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.Theme.bgCard, in: Capsule())
+                    }
+
                     Text(viewModel.otpStep == .code
                          ? "We sent a 6-digit code to \(viewModel.email)."
-                         : viewModel.inviteRequired
+                         : linkInviteCode != nil
+                            ? "Pick a username and enter your email. We'll send you a 6-digit code to finish."
+                            : viewModel.inviteRequired
                             ? "Use the email you joined the waitlist with and the invite code we emailed you when you were approved."
                             : "Build your Top 20 and shape the rankings. We'll email you a 6-digit code to finish.")
                         .font(.subheadline)
@@ -84,6 +107,10 @@ struct RegisterView: View {
             if viewModel.otpStep == .email { focusedField = .email }
         }
         .task { await viewModel.loadSignupStatus() }
+        .task {
+            guard let code = linkInviteCode else { return }
+            invite = try? await APIClient.shared.request(endpoint: .invite(code: code))
+        }
         // Check the username after a short pause in typing.
         .task(id: viewModel.username) {
             try? await Task.sleep(for: .milliseconds(350))
@@ -102,7 +129,8 @@ struct RegisterView: View {
                 .textContentType(.username)
             usernameStatus
 
-            if viewModel.inviteRequired {
+            // Shown when it's needed, or when a link filled it in.
+            if viewModel.inviteRequired || linkInviteCode != nil {
                 field("Invite code", text: $viewModel.inviteCode, focus: .invite)
                     .textInputAutocapitalization(.characters)
             }

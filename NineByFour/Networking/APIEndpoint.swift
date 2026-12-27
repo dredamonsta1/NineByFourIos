@@ -139,6 +139,7 @@ nonisolated enum APIEndpoint: Sendable {
     // Story 48
     case signupStatus
     case myInvites
+    case invite(code: String)
     case usernameAvailable
     // Story 62b
     case artistEmotes(artistId: Int)
@@ -255,6 +256,7 @@ nonisolated enum APIEndpoint: Sendable {
         case .eventsNearby: return "/events/nearby"
         case .signupStatus: return "/auth/signup-status"
         case .myInvites: return "/invites/me"
+        case .invite(let code): return "/invites/\(code)"
         case .usernameAvailable: return "/auth/username-available"
         case .artistEmotes(let artistId): return "/artists/\(artistId)/emotes"
         case .event(let id): return "/events/\(id)"
@@ -270,7 +272,7 @@ nonisolated enum APIEndpoint: Sendable {
              .albumPreview, .albumTracks, .artistSample, .liveRecordings, .liveRecordingTracks, .videos,
              .publicFeed, .newReleases, .lyricSongs, .lyricsPage, .recentBars,
              .songCommentsForPost, .songCommentsForAlbum, .songCommentsForTrack, .songCommentsForLive,
-             .eventsNearby, .event, .artistEmotes, .signupStatus, .usernameAvailable:
+             .eventsNearby, .event, .artistEmotes, .signupStatus, .usernameAvailable, .invite:
             return false
         default:
             return true
