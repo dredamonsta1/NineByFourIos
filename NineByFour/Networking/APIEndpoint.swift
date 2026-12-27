@@ -138,6 +138,7 @@ nonisolated enum APIEndpoint: Sendable {
     case eventsNearby
     // Story 48
     case signupStatus
+    case myInvites
     // Story 62b
     case artistEmotes(artistId: Int)
     case event(id: Int)
@@ -252,6 +253,7 @@ nonisolated enum APIEndpoint: Sendable {
         case .deleteEvent(let id): return "/events/\(id)"
         case .eventsNearby: return "/events/nearby"
         case .signupStatus: return "/auth/signup-status"
+        case .myInvites: return "/invites/me"
         case .artistEmotes(let artistId): return "/artists/\(artistId)/emotes"
         case .event(let id): return "/events/\(id)"
         case .rsvpEvent(let id), .cancelRsvp(let id): return "/events/\(id)/rsvp"

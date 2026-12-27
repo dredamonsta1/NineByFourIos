@@ -179,6 +179,10 @@ struct ProfileTab: View {
                                 }
                             }
 
+                            // Story 48 round 2: your invite link.
+                            InvitesSection()
+                                .padding(.horizontal, 16)
+
                             // Ported from web: both were invisible on the
                             // phone that shares them.
                             QuarterlyPicksSection(response: viewModel.quarterlyPicks)
