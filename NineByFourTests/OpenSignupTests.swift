@@ -10,10 +10,10 @@ struct SignupStatusTests {
     @Test func readsTheCountdown() throws {
         let open = try JSONDecoder().decode(SignupStatus.self, from: Data(#"{"mode":"open","cap":200,"remaining":143,"invite_required":false}"#.utf8))
         #expect(open.isOpen)
-        #expect(open.spotsLeftText == "143 of 200 spots left")
+        #expect(open.spotsLeftText == "143 spots left")
 
         let last = SignupStatus(mode: "open", cap: 200, remaining: 1, inviteRequired: false)
-        #expect(last.spotsLeftText == "Last spot of 200 left")
+        #expect(last.spotsLeftText == "Last spot left")
     }
 
     @Test func invitesOnlyHaveNoCountdown() throws {
