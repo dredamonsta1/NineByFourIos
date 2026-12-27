@@ -99,6 +99,11 @@ final class FeedViewModel {
             newPostContent = ""
             await loadFeed()
             return true
+        } catch let APIError.forbidden(message?) where !message.isEmpty {
+            // e.g. a new account: "Add 3 more artists to your Top 20 to post
+            // and go live." (Story 48)
+            errorMessage = message
+            return false
         } catch {
             errorMessage = "Failed to create post."
             return false
@@ -148,6 +153,9 @@ final class FeedViewModel {
             musicCaption = ""
             await loadFeed()
             return true
+        } catch let APIError.forbidden(message?) where !message.isEmpty {
+            errorMessage = message
+            return false
         } catch {
             errorMessage = "Failed to share music."
             return false

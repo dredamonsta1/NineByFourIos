@@ -15,6 +15,9 @@ final class AuthViewModel {
     var username = ""
     var email = ""
     var inviteCode = ""
+    /// Story 48: while signup is open, no invite code is needed.
+    var signupStatus: SignupStatus = .inviteOnly
+    var inviteRequired: Bool { signupStatus.inviteRequired }
     var code = ""
     var otpStep: OTPStep = .email
     var resendCooldown = 0
@@ -32,8 +35,11 @@ final class AuthViewModel {
             return
         }
         if mode == .signup {
-            guard !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  !inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            guard !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                errorMessage = "Pick a username."
+                return
+            }
+            if inviteRequired && inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 errorMessage = "Username and invite code are required."
                 return
             }
@@ -76,14 +82,23 @@ final class AuthViewModel {
             username: mode == .signup
                 ? username.trimmingCharacters(in: .whitespacesAndNewlines)
                 : nil,
-            inviteCode: mode == .signup
-                ? inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                : nil
+            inviteCode: mode == .signup ? signupInviteCode : nil
         )
 
         if let error = authManager.errorMessage {
             errorMessage = error
         }
+    }
+
+    /// The invite code to send, or nil when there isn't one (open signup).
+    var signupInviteCode: String? {
+        let code = inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return code.isEmpty ? nil : code
+    }
+
+    @MainActor
+    func loadSignupStatus() async {
+        signupStatus = await SignupStatus.load()
     }
 
     @MainActor

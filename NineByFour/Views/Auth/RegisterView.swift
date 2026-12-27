@@ -28,16 +28,29 @@ struct RegisterView: View {
                 VStack(spacing: 24) {
                     Spacer().frame(height: 20)
 
-                    Text(viewModel.otpStep == .email ? "Create account" : "Confirm your email")
+                    Text(viewModel.otpStep == .email ? "Join StanBox" : "Confirm your email")
                         .font(.title.bold())
                         .foregroundStyle(Color.Theme.textPrimary)
 
-                    Text(viewModel.otpStep == .email
-                         ? "Use the email you joined the waitlist with and the invite code we emailed you when you were approved."
-                         : "We sent a 6-digit code to \(viewModel.email).")
+                    Text(viewModel.otpStep == .code
+                         ? "We sent a 6-digit code to \(viewModel.email)."
+                         : viewModel.inviteRequired
+                            ? "Use the email you joined the waitlist with and the invite code we emailed you when you were approved."
+                            : "Build your Top 20 and shape the rankings. We'll email you a 6-digit code to finish.")
                         .font(.subheadline)
                         .foregroundStyle(Color.Theme.textSecondary)
                         .multilineTextAlignment(.center)
+
+                    if viewModel.otpStep == .email, let spots = viewModel.signupStatus.spotsLeftText {
+                        Text("\(spots). StanBox goes invite-only when they're gone.")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.Theme.contrast)
+                            .multilineTextAlignment(.center)
+                            .padding(10)
+                            .frame(maxWidth: .infinity)
+                            .background(Color.Theme.contrast.opacity(0.12))
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
 
                     if let error = viewModel.errorMessage {
                         Text(error)
@@ -45,14 +58,16 @@ struct RegisterView: View {
                             .foregroundStyle(.red)
                             .multilineTextAlignment(.center)
 
-                        // The usual cause is skipping the waitlist, so give
-                        // the way out right where the error is.
-                        NavigationLink {
-                            WaitlistView()
-                        } label: {
-                            Text("Not on the waitlist yet? Join it first →")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Color.Theme.accentLight)
+                        // When it's invite-only, the usual cause is skipping the
+                        // waitlist, so give the way out right where the error is.
+                        if viewModel.inviteRequired {
+                            NavigationLink {
+                                WaitlistView()
+                            } label: {
+                                Text("Not on the waitlist yet? Join it first →")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.Theme.accentLight)
+                            }
                         }
                     }
 
@@ -78,6 +93,7 @@ struct RegisterView: View {
             viewModel.mode = .signup
             if viewModel.otpStep == .email { focusedField = .email }
         }
+        .task { await viewModel.loadSignupStatus() }
     }
 
     private var detailsForm: some View {
@@ -89,8 +105,10 @@ struct RegisterView: View {
             field("Username", text: $viewModel.username, focus: .username)
                 .textContentType(.username)
 
-            field("Invite code", text: $viewModel.inviteCode, focus: .invite)
-                .textInputAutocapitalization(.characters)
+            if viewModel.inviteRequired {
+                field("Invite code", text: $viewModel.inviteCode, focus: .invite)
+                    .textInputAutocapitalization(.characters)
+            }
 
             Button {
                 Task { await viewModel.sendOTPCode(authManager: authManager) }
@@ -169,7 +187,8 @@ struct RegisterView: View {
     private var detailsComplete: Bool {
         !viewModel.email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !viewModel.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !viewModel.inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (!viewModel.inviteRequired
+                || !viewModel.inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     private func field(

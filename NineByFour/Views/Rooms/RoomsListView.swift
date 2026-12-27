@@ -174,6 +174,10 @@ private struct CreateRoomSheet: View {
         do {
             let room: LiveRoom = try await APIClient.shared.request(endpoint: .createRoom, body: body)
             onCreated(room)
+        } catch let APIError.forbidden(message?) where !message.isEmpty {
+            // e.g. a new account: "Add 3 more artists to your Top 20 to post
+            // and go live." (Story 48)
+            errorMessage = message
         } catch {
             errorMessage = "Couldn't start the room. Check your connection and try again."
         }
