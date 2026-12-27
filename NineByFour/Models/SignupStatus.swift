@@ -19,10 +19,10 @@ struct SignupStatus: Decodable, Sendable, Equatable {
 
     var isOpen: Bool { mode == "open" && !inviteRequired }
 
-    /// "143 of 200 spots left"
+    /// "143 spots left"
     var spotsLeftText: String? {
-        guard isOpen, let remaining, let cap else { return nil }
-        return remaining == 1 ? "Last spot of \(cap) left" : "\(remaining) of \(cap) spots left"
+        guard isOpen, let remaining else { return nil }
+        return remaining == 1 ? "Last spot left" : "\(remaining) spots left"
     }
 
     static func load() async -> SignupStatus {
