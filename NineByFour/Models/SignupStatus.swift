@@ -29,3 +29,26 @@ struct SignupStatus: Decodable, Sendable, Equatable {
         (try? await APIClient.shared.request(endpoint: .signupStatus)) ?? .inviteOnly
     }
 }
+
+/// GET /auth/username-available
+struct UsernameAvailability: Decodable, Sendable {
+    let available: Bool
+    let message: String?
+    let suggestions: [String]
+}
+
+/// What the signup form shows under the username field.
+enum UsernameCheck: Equatable, Sendable {
+    case unknown
+    case available
+    case taken(message: String, suggestions: [String])
+
+    init(_ result: UsernameAvailability?) {
+        guard let result else { self = .unknown; return }
+        self = result.available
+            ? .available
+            : .taken(message: result.message ?? "That username is taken.", suggestions: result.suggestions)
+    }
+
+    var isTaken: Bool { if case .taken = self { return true } else { return false } }
+}

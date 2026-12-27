@@ -54,6 +54,7 @@ final class AuthManager {
         inviteCode: String? = nil
     ) async {
         errorMessage = nil
+        usernameTakenAtVerify = false
 
         do {
             let body = VerifyCodeBody(
@@ -70,12 +71,20 @@ final class AuthManager {
             currentUser = response.user
             isAuthenticated = true
             await loadPurchases()
+        } catch let APIError.httpError(409, message) where message.localizedCaseInsensitiveContains("username") {
+            // The name was taken meanwhile. The server kept the code, so the
+            // signup screen asks for another name and retries with it.
+            usernameTakenAtVerify = true
+            errorMessage = "That username was just taken. Pick another and finish with the same code."
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {
             errorMessage = "Invalid or expired code."
         }
     }
+
+    /// Set when signup's last step found the username taken (code still good).
+    var usernameTakenAtVerify = false
 
     @MainActor
     func logout() {
