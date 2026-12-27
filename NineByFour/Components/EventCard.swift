@@ -13,6 +13,7 @@ struct EventCard: View {
     @State private var busy = false
     @State private var rsvpError: String?
     @State private var showRsvps = false
+    @State private var showReport = false
 
     private var isMine: Bool {
         event.isMine ?? (event.userId != nil && event.userId == currentUserId)
@@ -38,6 +39,19 @@ struct EventCard: View {
                         Text("\(miles.formatted(.number.precision(.fractionLength(0...1)))) mi away")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color.Theme.contrast)
+                    }
+                    if currentUserId != nil && !isMine {
+                        Menu {
+                            Button(role: .destructive) { showReport = true } label: {
+                                Label("Report this event", systemImage: "flag")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.caption)
+                                .foregroundStyle(Color.Theme.textSecondary)
+                                .frame(width: 28, height: 22)
+                        }
+                        .accessibilityLabel("More options for this event")
                     }
                     if isMine && !event.isImported {
                         Button {
@@ -108,6 +122,10 @@ struct EventCard: View {
         )
         .sheet(isPresented: $showRsvps) {
             EventRsvpsView(event: event)
+        }
+        .sheet(isPresented: $showReport) {
+            // The server looks up the host from the event; it ignores what we send.
+            ReportSheet(targetType: "event", targetId: event.id, reportedUserId: event.userId, preview: event.title)
         }
     }
 
