@@ -349,6 +349,7 @@
 				CURRENT_PROJECT_VERSION = 12;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = NineByFour.entitlements;
 				INFOPLIST_FILE = "NineByFour-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = StanBox;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
@@ -386,6 +387,7 @@
 				CURRENT_PROJECT_VERSION = 12;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = NineByFour.entitlements;
 				INFOPLIST_FILE = "NineByFour-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = StanBox;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
