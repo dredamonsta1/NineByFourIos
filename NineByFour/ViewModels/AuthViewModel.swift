@@ -17,6 +17,11 @@ final class AuthViewModel {
     var inviteCode = ""
     /// Story 48: while signup is open, no invite code is needed.
     var signupStatus: SignupStatus = .inviteOnly
+    /// Is the username free? Checked as they type (signup only).
+    var nameCheck: UsernameCheck = .unknown
+    /// The name was taken by the time the code was entered; the code is
+    /// still good, so the code step asks for another name.
+    var usernameTakenAtVerify = false
     var inviteRequired: Bool { signupStatus.inviteRequired }
     var code = ""
     var otpStep: OTPStep = .email
@@ -37,6 +42,10 @@ final class AuthViewModel {
         if mode == .signup {
             guard !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 errorMessage = "Pick a username."
+                return
+            }
+            if case .taken(let message, _) = nameCheck {
+                errorMessage = message
                 return
             }
             if inviteRequired && inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -85,9 +94,27 @@ final class AuthViewModel {
             inviteCode: mode == .signup ? signupInviteCode : nil
         )
 
+        usernameTakenAtVerify = authManager.usernameTakenAtVerify
         if let error = authManager.errorMessage {
             errorMessage = error
         }
+    }
+
+    /// Asks the server whether the username is free. Call after a short pause
+    /// in typing. A failed or unclear answer never blocks signup.
+    @MainActor
+    func checkUsername() async {
+        let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard name.count >= 3 else {
+            nameCheck = .unknown
+            return
+        }
+        let result: UsernameAvailability? = try? await APIClient.shared.request(
+            endpoint: .usernameAvailable,
+            queryItems: [URLQueryItem(name: "name", value: name)]
+        )
+        guard name == username.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        nameCheck = UsernameCheck(result)
     }
 
     /// The invite code to send, or nil when there isn't one (open signup).

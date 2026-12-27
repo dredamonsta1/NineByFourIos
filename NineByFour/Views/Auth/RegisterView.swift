@@ -94,6 +94,12 @@ struct RegisterView: View {
             if viewModel.otpStep == .email { focusedField = .email }
         }
         .task { await viewModel.loadSignupStatus() }
+        // Check the username after a short pause in typing.
+        .task(id: viewModel.username) {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            await viewModel.checkUsername()
+        }
     }
 
     private var detailsForm: some View {
@@ -104,6 +110,7 @@ struct RegisterView: View {
 
             field("Username", text: $viewModel.username, focus: .username)
                 .textContentType(.username)
+            usernameStatus
 
             if viewModel.inviteRequired {
                 field("Invite code", text: $viewModel.inviteCode, focus: .invite)
@@ -128,8 +135,49 @@ struct RegisterView: View {
         }
     }
 
+    /// "✓ available", or "taken" with free alternatives to tap.
+    @ViewBuilder
+    private var usernameStatus: some View {
+        switch viewModel.nameCheck {
+        case .available:
+            Text("✓ \(viewModel.username.trimmingCharacters(in: .whitespaces)) is available")
+                .font(.footnote)
+                .foregroundStyle(Color.Theme.contrast)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .taken(let message, let suggestions):
+            VStack(alignment: .leading, spacing: 6) {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                if !suggestions.isEmpty {
+                    HStack(spacing: 6) {
+                        Text("Try:").font(.footnote).foregroundStyle(Color.Theme.textSecondary)
+                        ForEach(suggestions, id: \.self) { name in
+                            Button(name) { viewModel.username = name }
+                                .font(.footnote.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Color.Theme.bgInput)
+                                .clipShape(Capsule())
+                                .foregroundStyle(Color.Theme.accentLight)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case .unknown:
+            EmptyView()
+        }
+    }
+
     private var codeForm: some View {
         VStack(spacing: 16) {
+            if viewModel.usernameTakenAtVerify {
+                field("New username", text: $viewModel.username, focus: .username)
+                    .textContentType(.username)
+                usernameStatus
+            }
+
             TextField("123456", text: $viewModel.code)
                 .textFieldStyle(.plain)
                 .padding(12)
@@ -163,7 +211,8 @@ struct RegisterView: View {
                 .foregroundStyle(Color.Theme.bgBase)
                 .cornerRadius(8)
             }
-            .disabled(viewModel.isLoading || viewModel.code.count != 6)
+            .disabled(viewModel.isLoading || viewModel.code.count != 6
+                      || (viewModel.usernameTakenAtVerify && viewModel.nameCheck.isTaken))
 
             Button {
                 Task { await viewModel.sendOTPCode(authManager: authManager, silent: true) }
@@ -187,6 +236,7 @@ struct RegisterView: View {
     private var detailsComplete: Bool {
         !viewModel.email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !viewModel.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !viewModel.nameCheck.isTaken
             && (!viewModel.inviteRequired
                 || !viewModel.inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
