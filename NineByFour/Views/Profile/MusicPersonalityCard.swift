@@ -166,9 +166,24 @@ struct MusicPersonalityCard: View {
             onGenerated?(result.title, result.description)
             justRevealed = true
         } catch {
-            errorMessage = "Couldn't read your taste right now. Try again."
+            errorMessage = PersonalityErrorText.message(for: error)
         }
         isGenerating = false
+    }
+}
+
+/// What the card says when generating fails. While Gemini is down the API
+/// answers 503 with its own words ("Music Personality is taking a break…",
+/// Story 43); anything else gets the general line.
+enum PersonalityErrorText {
+    static let general = "Couldn't read your taste right now. Try again."
+
+    static func message(for error: Error) -> String {
+        if case APIError.httpError(503, let message) = error,
+           !message.isEmpty, message != "Unknown error" {
+            return message
+        }
+        return general
     }
 }
 
