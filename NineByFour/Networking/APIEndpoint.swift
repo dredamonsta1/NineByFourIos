@@ -112,6 +112,8 @@ nonisolated enum APIEndpoint: Sendable {
     case removeFromProfileList(artistId: Int)
 
     // MARK: - Follows (user → user)
+    /// GET /users/search?q= (2+ characters; never includes you)
+    case searchUsers
     case follow(userId: Int)
     case unfollow(userId: Int)
     case followers(userId: Int)
@@ -226,6 +228,7 @@ nonisolated enum APIEndpoint: Sendable {
         // Profile List
         case .profileList: return "/profile/list"
         case .profileSuggestions: return "/profile/suggestions"
+        case .searchUsers: return "/users/search"
         case .userProfileList(let userId): return "/profile/user/\(userId)"
         case .addToProfileList(let artistId): return "/profile/list/\(artistId)"
         case .removeFromProfileList(let artistId): return "/profile/list/\(artistId)"

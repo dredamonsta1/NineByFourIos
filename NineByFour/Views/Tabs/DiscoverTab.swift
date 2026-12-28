@@ -73,6 +73,8 @@ struct DiscoverTab: View {
                         } else {
                             eventsSection
                         }
+                    case .people:
+                        PeopleSearchView()
                     }
                 }
             }
