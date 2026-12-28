@@ -5,6 +5,7 @@ enum DiscoverSection: String, CaseIterable {
     case videos = "Videos"
     case releases = "Releases"
     case events = "Events"
+    case people = "People"
 }
 
 /// Discover → Videos tabs (Story 31), matching the web /videos page.
