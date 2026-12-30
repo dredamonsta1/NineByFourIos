@@ -81,48 +81,29 @@ struct LyricAnnotationDecodingTests {
     }
 }
 
-struct BarsTagTests {
-    @Test func findsTheTagAsItsOwnWord() {
-        #expect(Bars.hasTag("#bars this line"))
-        #expect(Bars.hasTag("so good #BARS"))
-        #expect(Bars.hasTag("#bars, wow"))
-        #expect(!Bars.hasTag("#barsoom"))
-        #expect(!Bars.hasTag("no tag"))
-    }
-
-    @Test func noteDropsTheTag() {
-        #expect(Bars.note(from: "#bars  this is about   time") == "this is about time")
-        #expect(Bars.note(from: "so good #bars") == "so good")
-        #expect(Bars.note(from: "#bars").isEmpty)
-    }
-
+struct BarsQuoteTests {
     @Test func blankLinesAreVerseBreaks() {
         #expect(Bars.isAnnotatable("a bar"))
         #expect(!Bars.isAnnotatable("   "))
     }
+
+    @Test func aTypedQuoteIsTwoLinesAnd150CharactersAtMost() {
+        #expect(Bars.quoteProblem("one line") == nil)
+        #expect(Bars.quoteProblem("one\n\ntwo") == nil)
+        #expect(Bars.quoteProblem("   ") == "Type the line you're breaking down.")
+        #expect(Bars.quoteProblem("a\nb\nc") == "Quote at most 2 lines.")
+        #expect(Bars.quoteProblem(String(repeating: "x", count: 151)) == "Quote at most 150 characters.")
+        #expect(Bars.quoteProblem(String(repeating: "x", count: 150)) == nil)
+    }
 }
 
 @MainActor
-struct BarsComposerRulesTests {
-    private let song = LyricSong(trackId: 1, title: "Last Stop")
-
-    @Test func plainPostNeedsOnlyText() {
+struct TextComposerRulesTests {
+    @Test func aTextPostNeedsOnlyText() {
         let vm = FeedViewModel()
-        vm.newPostContent = "hello"
+        #expect(!vm.canPostText)
+        vm.newPostContent = "#bars hello"
         #expect(vm.canPostText)
-    }
-
-    @Test func barsPostNeedsSongLineAndNote() {
-        let vm = FeedViewModel()
-        vm.newPostContent = "#bars it's about time"
-        #expect(vm.isBarsPost)
-        #expect(!vm.canPostText)
-        vm.barsSong = song
-        #expect(!vm.canPostText)
-        vm.barsLineIndex = 2
-        #expect(vm.canPostText)
-        vm.newPostContent = "#bars"
-        #expect(!vm.canPostText)
     }
 }
 
@@ -142,42 +123,59 @@ extension StubServerSuites {
             return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         }
 
-        @Test func aBarsPostIsSentAsAnAnnotationNotATextPost() async throws {
-            StubURLProtocol.stub("POST", "/lyrics/tracks/1/annotations", status: 201, body: #"""
-            {"id":7,"line_text":"Rode the 42 till the driver knew my face","body":"it's a diary"}
-            """#)
+        @Test func aTextPostWithTheTagIsJustAText() async {
+            StubURLProtocol.stub("POST", "/feed/text", status: 201, body: #"{"id":9,"user_id":5,"post_type":"text","created_at":"2026-12-30T00:00:00Z"}"#)
             StubURLProtocol.stub("GET", "/feed", body: "[]")
             StubURLProtocol.stub("GET", "/albums/new-releases", body: "[]")
             let vm = FeedViewModel()
-            vm.newPostContent = "#bars it's a diary"
-            vm.barsSong = LyricSong(trackId: 1, title: "Last Stop")
-            vm.barsLineIndex = 2
+            vm.newPostContent = "#bars hello"
 
             let ok = await vm.createTextPost()
 
             #expect(ok)
-            #expect(StubURLProtocol.calls.contains("POST /lyrics/tracks/1/annotations"))
-            #expect(!StubURLProtocol.calls.contains("POST /feed/text"))
-            let json = try sentJSON("/lyrics/tracks/1/annotations")
-            #expect(json["line_index"] as? Int == 2)
-            #expect(json["body"] as? String == "it's a diary")
-            #expect(vm.newPostContent.isEmpty)
-            #expect(vm.barsSong == nil)
+            #expect(StubURLProtocol.calls.contains("POST /feed/text"))
+            #expect(!StubURLProtocol.calls.contains { $0.contains("/lyrics/") })
         }
 
-        @Test func aFailedAnnotationKeepsTheDraft() async {
-            StubURLProtocol.stub("POST", "/lyrics/tracks/1/annotations", status: 400, body: #"{"message":"Pick a line of the lyrics."}"#)
-            let vm = FeedViewModel()
-            vm.newPostContent = "#bars x"
-            vm.barsSong = LyricSong(trackId: 1, title: "Last Stop")
-            vm.barsLineIndex = 0
+        @Test func aTypedBreakdownSendsTheLineTextAndNoLineIndex() async throws {
+            StubURLProtocol.stub("POST", "/lyrics/tracks/1/annotations", status: 201, body: #"""
+            {"id":7,"line_text":"Rode the 42","body":"a diary","prompt_id":4}
+            """#)
 
-            let ok = await vm.createTextPost()
+            let saved = try await LyricsAPI.postBreakdown(
+                trackId: 1, body: BreakdownBody(lineText: "Rode the 42", body: "a diary", promptId: 4)
+            )
 
-            #expect(!ok)
-            #expect(vm.newPostContent == "#bars x")
-            #expect(vm.barsSong != nil)
-            #expect(vm.errorMessage != nil)
+            #expect(saved.promptId == 4)
+            let json = try sentJSON("/lyrics/tracks/1/annotations")
+            #expect(json["line_text"] as? String == "Rode the 42")
+            #expect(json["prompt_id"] as? Int == 4)
+            #expect(json["line_index"] == nil)
+        }
+
+        @Test func aTappedBreakdownSendsOnlyTheLineIndex() async throws {
+            StubURLProtocol.stub("POST", "/lyrics/tracks/1/annotations", status: 201, body: #"{"id":8,"line_text":"x","body":"y"}"#)
+
+            try await LyricsAPI.postBreakdown(trackId: 1, body: BreakdownBody(lineIndex: 2, body: "y"))
+
+            let json = try sentJSON("/lyrics/tracks/1/annotations")
+            #expect(json["line_index"] as? Int == 2)
+            #expect(json["line_text"] == nil)
+            #expect(json["prompt_id"] == nil)
+        }
+
+        @Test func anArtistsSongsAreAskedForByArtistId() async throws {
+            StubURLProtocol.stub("GET", "/lyrics/songs", body: #"""
+            [{"track_id":5,"title":"Opening Song","has_lyrics":false},{"track_id":6,"title":"Hook","has_lyrics":true}]
+            """#)
+
+            let songs = try await LyricsAPI.songs(artistId: 12, matching: " open ")
+
+            #expect(songs.map(\.tapsLine) == [false, true])
+            let url = try #require(StubURLProtocol.requests.last?.url)
+            #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems == [
+                URLQueryItem(name: "artist_id", value: "12"), URLQueryItem(name: "q", value: "open"),
+            ])
         }
 
         @Test func votingUsesPostAndUnvotingDelete() async throws {

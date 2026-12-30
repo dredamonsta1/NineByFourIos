@@ -69,6 +69,14 @@ nonisolated enum APIEndpoint: Sendable {
     case voteAnnotation(id: Int)
     case unvoteAnnotation(id: Int)
     case deleteAnnotation(id: Int)
+    /// Bar of the week prompts, and one prompt with its entries.
+    case barPrompts
+    case barPrompt(id: Int)
+
+    // MARK: - Daily trivia
+    case triviaToday
+    case triviaAnswer
+    case triviaStats(userId: Int)
 
     // Timestamped song comments (the PlayerBar comment button)
     case createSongComment
@@ -199,6 +207,11 @@ nonisolated enum APIEndpoint: Sendable {
         case .recentBars: return "/lyrics/annotations"
         case .voteAnnotation(let id), .unvoteAnnotation(let id): return "/lyrics/annotations/\(id)/vote"
         case .deleteAnnotation(let id): return "/lyrics/annotations/\(id)"
+        case .barPrompts: return "/lyrics/prompts"
+        case .barPrompt(let id): return "/lyrics/prompts/\(id)"
+        case .triviaToday: return "/trivia/today"
+        case .triviaAnswer: return "/trivia/today/answer"
+        case .triviaStats(let userId): return "/trivia/users/\(userId)/stats"
         case .createSongComment: return "/song-comments"
         case .songCommentsForPost(let id): return "/song-comments/post/\(id)"
         case .songCommentsForAlbum(let id): return "/song-comments/album/\(id)"
@@ -274,6 +287,7 @@ nonisolated enum APIEndpoint: Sendable {
         case .requestCode, .verifyCode, .waitlistJoin, .waitlistVerify,
              .albumPreview, .albumTracks, .artistSample, .liveRecordings, .liveRecordingTracks, .videos,
              .publicFeed, .newReleases, .lyricSongs, .lyricsPage, .recentBars,
+             .barPrompts, .barPrompt, .triviaToday, .triviaAnswer, .triviaStats,
              .songCommentsForPost, .songCommentsForAlbum, .songCommentsForTrack, .songCommentsForLive,
              .eventsNearby, .event, .artistEmotes, .signupStatus, .usernameAvailable, .invite:
             return false
@@ -289,7 +303,9 @@ nonisolated enum APIEndpoint: Sendable {
         switch self {
         // Signed in, the lyrics pages hide blocked users' notes and mark
         // which notes you upvoted.
-        case .videos, .lyricsPage, .recentBars: return true
+        case .videos, .lyricsPage, .recentBars, .barPrompt: return true
+        // Trivia is open to guests; signed in, your answer counts toward a streak.
+        case .triviaToday, .triviaAnswer: return true
         // Signed in, events show addresses kept for signed-in users and
         // approved guests, and your own RSVP.
         case .eventsNearby, .event: return true
@@ -307,7 +323,7 @@ nonisolated enum APIEndpoint: Sendable {
              .waitlistJoin, .waitlistVerify, .createEvent,
              .blockUser, .reportContent, .musicPersonality,
              .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom,
-             .annotateLine, .voteAnnotation, .createSongComment,
+             .annotateLine, .voteAnnotation, .createSongComment, .triviaAnswer,
              .rsvpEvent:
             return .POST
 

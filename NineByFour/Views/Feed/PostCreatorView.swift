@@ -6,6 +6,8 @@ private enum CreatorTab: String, CaseIterable {
     case photo = "Photo"
     case video = "Video"
     case music = "Music"
+    /// Story 50: quote a line of a song and say what it means.
+    case bars = "Bars"
 }
 
 struct PostCreatorView: View {
@@ -44,6 +46,13 @@ struct PostCreatorView: View {
                         videoPostForm
                     case .music:
                         musicPostForm
+                    case .bars:
+                        ScrollView {
+                            BreakdownFormView(offerPrompt: true) {
+                                Task { await viewModel.loadFeed() }
+                                dismiss()
+                            }
+                        }
                     }
 
                     Spacer()
@@ -92,17 +101,9 @@ struct PostCreatorView: View {
                 )
                 .frame(minHeight: 120)
 
-            // #bars (Story 50): pick the song and line the post is about.
-            if viewModel.isBarsPost {
-                BarsPickerView(viewModel: viewModel)
-                if viewModel.barsNote.isEmpty {
-                    hint("Write what the line means to you, next to #bars.")
-                }
-            } else {
-                hint("Add #bars to write about a line from a song.")
-            }
+            hint("Breaking down a bar? Use the Bars tab.")
 
-            if let error = viewModel.errorMessage, viewModel.isBarsPost {
+            if let error = viewModel.errorMessage {
                 Text(error)
                     .font(.caption)
                     .foregroundStyle(Color.Theme.error)

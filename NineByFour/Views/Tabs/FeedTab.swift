@@ -12,6 +12,8 @@ struct FeedTab: View {
     /// #bars (Story 50): a song's lyrics, or the #bars list.
     @State private var lyricsRoute: LyricsRoute?
     @State private var showBars = false
+    /// Bar of the week prompt page.
+    @State private var promptRoute: PromptRoute?
 
     var body: some View {
         NavigationStack {
@@ -56,6 +58,10 @@ struct FeedTab: View {
                                     .padding(.vertical, 8)
                             }
 
+                            // Daily trivia: one card, gone on days without a question.
+                            TriviaCard(isSignedIn: isSignedIn)
+                                .padding(.horizontal, 16)
+
                             // New releases: one strip that scrolls away with
                             // the posts, instead of a post per release.
                             NewReleasesStrip(releases: viewModel.newReleases) { selectedArtistId = $0 }
@@ -87,6 +93,7 @@ struct FeedTab: View {
                                     },
                                     onOpenLyrics: { lyricsRoute = LyricsRoute(trackId: $0) },
                                     onOpenBars: { showBars = true },
+                                    onOpenPrompt: { promptRoute = PromptRoute(id: $0) },
                                     onOpenArtist: { selectedArtistId = $0 }
                                 )
                                 }
@@ -130,6 +137,9 @@ struct FeedTab: View {
             .navigationDestination(isPresented: $showBars) {
                 BarsListView()
             }
+            .navigationDestination(item: $promptRoute) { route in
+                PromptView(promptId: route.id)
+            }
             .sheet(isPresented: $showPostCreator) {
                 PostCreatorView(viewModel: viewModel)
             }
@@ -160,6 +170,10 @@ struct FeedTab: View {
         await viewModel.loadFeed(signedIn: signedIn)
         loadedSignedIn = signedIn
     }
+}
+
+struct PromptRoute: Identifiable, Hashable {
+    let id: Int
 }
 
 private struct ArtistSheetItem: Identifiable {

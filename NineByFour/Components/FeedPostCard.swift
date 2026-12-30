@@ -12,6 +12,8 @@ struct FeedPostCard: View {
     /// #bars annotations (Story 50): open the song's lyrics, or the #bars list.
     var onOpenLyrics: ((Int) -> Void)?
     var onOpenBars: (() -> Void)?
+    /// Opens a Bar of the week prompt.
+    var onOpenPrompt: ((Int) -> Void)?
     /// A song comment's card opens the song's artist.
     var onOpenArtist: ((Int) -> Void)?
 
@@ -157,8 +159,11 @@ struct FeedPostCard: View {
                         annotation: annotation,
                         currentUserId: currentUserId,
                         onOpenSong: onOpenLyrics,
-                        onOpenBars: onOpenBars
+                        onOpenBars: onOpenBars,
+                        onOpenPrompt: onOpenPrompt
                     )
+                } else if let prompt = post.barPrompt {
+                    BarPromptCard(prompt: prompt, onOpen: onOpenPrompt)
                 } else {
                     if let content = post.content, !content.isEmpty {
                         Text(content)

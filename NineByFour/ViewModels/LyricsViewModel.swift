@@ -61,6 +61,42 @@ enum LyricsAPI {
         return rows.elements
     }
 
+    /// Any of one artist's songs, lyrics or not, filtered by title.
+    static func songs(artistId: Int, matching query: String) async throws -> [LyricSong] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        var items = [URLQueryItem(name: "artist_id", value: String(artistId))]
+        if !q.isEmpty { items.append(URLQueryItem(name: "q", value: q)) }
+        let rows: LossyArray<LyricSong> = try await APIClient.shared.request(endpoint: .lyricSongs, queryItems: items)
+        return rows.elements
+    }
+
+    /// Artists by name, for the breakdown song picker.
+    static func artists(matching query: String) async throws -> [Artist] {
+        let response: PaginatedArtistResponse = try await APIClient.shared.request(
+            endpoint: .artists,
+            queryItems: [
+                URLQueryItem(name: "search", value: query),
+                URLQueryItem(name: "page", value: "1"),
+                URLQueryItem(name: "limit", value: "8"),
+            ]
+        )
+        return response.artists
+    }
+
+    @discardableResult
+    static func postBreakdown(trackId: Int, body: BreakdownBody) async throws -> LyricAnnotation {
+        try await APIClient.shared.request(endpoint: .annotateLine(trackId: trackId), body: body)
+    }
+
+    static func prompts() async throws -> [BarPrompt] {
+        let rows: LossyArray<BarPrompt> = try await APIClient.shared.request(endpoint: .barPrompts)
+        return rows.elements
+    }
+
+    static func prompt(id: Int) async throws -> BarPromptPage {
+        try await APIClient.shared.request(endpoint: .barPrompt(id: id))
+    }
+
     static func recent(limit: Int = 30) async throws -> [LyricAnnotation] {
         let rows: LossyArray<LyricAnnotation> = try await APIClient.shared.request(
             endpoint: .recentBars,
