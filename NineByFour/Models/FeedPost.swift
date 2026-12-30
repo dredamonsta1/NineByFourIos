@@ -66,6 +66,14 @@ struct FeedPost: Codable, Identifiable, Sendable {
     var lyricIsArtist: Bool?
     var lyricVoteCount: Int?
     var lyricVoted: Bool?
+    var lyricPromptId: Int?
+    var lyricBarOfWeek: Bool?
+
+    // Bar of the week prompt posts (from the StanBox account).
+    var barPromptId: Int?
+    var barPromptTitle: String?
+    var barPromptEndsAt: String?
+    var barPromptEntryCount: Int?
 
     // Timestamped song comment fields, on text posts only. The post's own
     // text ("commented on “X” at 1:23") still reads right without them.
@@ -125,6 +133,12 @@ struct FeedPost: Codable, Identifiable, Sendable {
         case lyricIsArtist = "lyric_is_artist"
         case lyricVoteCount = "lyric_vote_count"
         case lyricVoted = "lyric_voted"
+        case lyricPromptId = "lyric_prompt_id"
+        case lyricBarOfWeek = "lyric_bar_of_week"
+        case barPromptId = "bar_prompt_id"
+        case barPromptTitle = "bar_prompt_title"
+        case barPromptEndsAt = "bar_prompt_ends_at"
+        case barPromptEntryCount = "bar_prompt_entry_count"
         case songCommentId = "song_comment_id"
         case songCommentTimestamp = "song_comment_timestamp"
         case songCommentContent = "song_comment_content"

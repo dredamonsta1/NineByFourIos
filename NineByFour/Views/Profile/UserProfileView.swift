@@ -43,6 +43,8 @@ struct UserProfileView: View {
                                     .font(.title2.bold())
                                     .foregroundStyle(Color.Theme.textBright)
 
+                                TriviaStreakPill(userId: userId)
+
                                 if userId != authManager.currentUser?.id {
                                     FollowButton(userId: userId, isFollowing: $isFollowing)
                                 }

@@ -9,18 +9,31 @@ struct LyricAnnotationCard: View {
     var showSong = true
     var onOpenSong: ((Int) -> Void)?
     var onOpenBars: (() -> Void)?
+    var onOpenPrompt: ((Int) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button {
-                onOpenBars?()
-            } label: {
-                Text(Bars.tag)
-                    .font(.caption.bold())
-                    .foregroundStyle(Color.Theme.accentLight)
+            HStack(spacing: 8) {
+                Button {
+                    onOpenBars?()
+                } label: {
+                    Text(Bars.tag)
+                        .font(.caption.bold())
+                        .foregroundStyle(Color.Theme.accentLight)
+                }
+                .buttonStyle(.plain)
+                .disabled(onOpenBars == nil)
+
+                if let promptId = annotation.promptId {
+                    Button {
+                        onOpenPrompt?(promptId)
+                    } label: {
+                        PromptChip(won: annotation.barOfWeek == true)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(onOpenPrompt == nil)
+                }
             }
-            .buttonStyle(.plain)
-            .disabled(onOpenBars == nil)
 
             Text("“\(annotation.lineText)”")
                 .font(.headline)
@@ -147,5 +160,21 @@ struct UpvoteButton: View {
         } catch {
             (voted, count) = before
         }
+    }
+}
+
+/// "Bar of the week entry", or the winner's "🏆 Bar of the week" (chartreuse,
+/// like rank #1).
+struct PromptChip: View {
+    let won: Bool
+
+    var body: some View {
+        Text(won ? "🏆 BAR OF THE WEEK" : "BAR OF THE WEEK ENTRY")
+            .font(.caption2.bold())
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(won ? Color.Theme.contrast : Color.clear))
+            .overlay(Capsule().stroke(won ? Color.clear : Color.Theme.borderDefault, lineWidth: 1))
+            .foregroundStyle(won ? Color.Theme.bgBase : Color.Theme.textSecondary)
     }
 }

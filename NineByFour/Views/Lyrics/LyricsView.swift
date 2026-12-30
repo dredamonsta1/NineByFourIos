@@ -48,9 +48,7 @@ struct LyricsView: View {
                 }
 
                 if page.lines.isEmpty {
-                    Text("The artist hasn't added lyrics for this song.")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.Theme.textSecondary)
+                    noLyrics(page)
                 } else {
                     Text(authManager.isAuthenticated ? "Tap a line to read or add notes." : "Tap a line to read fans' notes.")
                         .font(.caption)
@@ -67,7 +65,7 @@ struct LyricsView: View {
                     }
                 }
 
-                if !page.detached.isEmpty {
+                if !page.lines.isEmpty && !page.detached.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Notes on lines that changed")
                             .font(.headline)
@@ -83,6 +81,41 @@ struct LyricsView: View {
                 }
             }
             .padding(16)
+        }
+    }
+
+    /// No artist lyrics: fans quote the line; breakdowns of one line group together.
+    @ViewBuilder
+    private func noLyrics(_ page: LyricsPage) -> some View {
+        Text("The artist hasn't added lyrics for this song, so fans quote the line they're breaking down.")
+            .font(.subheadline)
+            .foregroundStyle(Color.Theme.textSecondary)
+        if authManager.isAuthenticated {
+            BreakdownFormView(
+                song: LyricSong(trackId: page.trackId, title: page.title, albumName: page.albumName,
+                                artistId: page.artistId, artistName: page.artistName, hasLyrics: false)
+            ) {
+                Task { await viewModel.load(trackId: page.trackId) }
+            }
+        } else {
+            Text("Sign in to break down a bar.").font(.footnote).foregroundStyle(Color.Theme.textSecondary)
+        }
+        if page.groups.isEmpty {
+            Text("No breakdowns of this song yet.").font(.footnote).foregroundStyle(Color.Theme.textSecondary)
+        }
+        ForEach(page.groups) { group in
+            VStack(alignment: .leading, spacing: 8) {
+                Divider().overlay(Color.Theme.borderDefault)
+                Text("“\(group.lineText)”")
+                    .font(.headline)
+                    .foregroundStyle(Color.Theme.textBright)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(group.annotations) { note in
+                    NoteRow(note: note, currentUserId: currentUserId, showQuote: false) { id in
+                        Task { await viewModel.delete(annotationId: id, trackId: page.trackId) }
+                    }
+                }
+            }
         }
     }
 

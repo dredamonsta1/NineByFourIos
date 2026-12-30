@@ -45,6 +45,10 @@ struct ProfileTab: View {
                                     .font(.title2.bold())
                                     .foregroundStyle(Color.Theme.textBright)
 
+                                if let myId = authManager.currentUser?.id {
+                                    TriviaStreakPill(userId: myId)
+                                }
+
                                 if let email = authManager.currentUser?.email, !email.isEmpty {
                                     Text(email)
                                         .font(.caption)
