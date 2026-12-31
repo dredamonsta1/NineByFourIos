@@ -78,6 +78,11 @@ nonisolated enum APIEndpoint: Sendable {
     case triviaAnswer
     case triviaStats(userId: Int)
 
+    // Notifications (follows, comments on your posts, Bar of the week wins)
+    case notifications
+    case notificationsUnreadCount
+    case markNotificationsRead
+
     // Timestamped song comments (the PlayerBar comment button)
     case createSongComment
     case songCommentsForPost(id: Int)
@@ -212,6 +217,9 @@ nonisolated enum APIEndpoint: Sendable {
         case .triviaToday: return "/trivia/today"
         case .triviaAnswer: return "/trivia/today/answer"
         case .triviaStats(let userId): return "/trivia/users/\(userId)/stats"
+        case .notifications: return "/notifications"
+        case .notificationsUnreadCount: return "/notifications/unread-count"
+        case .markNotificationsRead: return "/notifications/read"
         case .createSongComment: return "/song-comments"
         case .songCommentsForPost(let id): return "/song-comments/post/\(id)"
         case .songCommentsForAlbum(let id): return "/song-comments/album/\(id)"
@@ -324,7 +332,7 @@ nonisolated enum APIEndpoint: Sendable {
              .blockUser, .reportContent, .musicPersonality,
              .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom,
              .annotateLine, .voteAnnotation, .createSongComment, .triviaAnswer,
-             .rsvpEvent:
+             .rsvpEvent, .markNotificationsRead:
             return .POST
 
         case .markConversationRead, .musicPersonalityVisibility, .decideRsvp:
