@@ -160,6 +160,7 @@ struct GroupChatView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: GroupChatViewModel
     @State private var showDetails = false
+    @State private var showShare = false
     @State private var artistId: Int?
 
     init(route: GroupRoute, onLeft: @escaping () -> Void = {}, onRead: @escaping () -> Void = {}) {
@@ -219,6 +220,14 @@ struct GroupChatView: View {
                 }
                 Divider().background(Color.Theme.borderDefault)
                 HStack(spacing: 10) {
+                    Button { showShare = true } label: {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Color.Theme.accentLight)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().stroke(Color.Theme.borderDefault, lineWidth: 1))
+                    }
+                    .accessibilityLabel("Share music")
                     TextField("Message...", text: $viewModel.newMessageText, axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.plain)
@@ -255,6 +264,9 @@ struct GroupChatView: View {
                 Button { showDetails = true } label: { Image(systemName: "info.circle") }
                     .accessibilityLabel("Group details")
             }
+        }
+        .sheet(isPresented: $showShare) {
+            SharePickerView { type, id in await viewModel.share(type: type, id: id) }
         }
         .navigationDestination(isPresented: $showDetails) {
             GroupDetailsView(groupId: route.id, onLeft: onLeft)
@@ -521,5 +533,103 @@ struct AddPeopleView: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+// MARK: - Share music
+
+/// Search an artist, then share the artist or one of their albums.
+struct SharePickerView: View {
+    /// Sends ("album" | "artist", id); true when it went, which closes the sheet.
+    var onPick: (String, Int) async -> Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var viewModel = SharePickerViewModel()
+    @State private var sending = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let artist = viewModel.artist {
+                    Section {
+                        Button {
+                            pick("artist", artist.artistId)
+                        } label: {
+                            Label("Share \(artist.artistName)", systemImage: "person.wave.2.fill")
+                                .foregroundStyle(Color.Theme.accentLight)
+                        }
+                    }
+                    Section(viewModel.albums?.isEmpty == false ? "Or an album" : "") {
+                        if let albums = viewModel.albums {
+                            if albums.isEmpty {
+                                Text("No albums yet.").foregroundStyle(Color.Theme.textSecondary)
+                            }
+                            ForEach(albums) { al in
+                                Button { pick("album", al.albumId) } label: {
+                                    HStack(spacing: 10) {
+                                        CachedAsyncImage(url: al.albumImageUrl?.fullImageURL, cornerRadius: 6)
+                                            .frame(width: 40, height: 40)
+                                        VStack(alignment: .leading) {
+                                            Text(al.albumName).foregroundStyle(Color.Theme.textPrimary).lineLimit(2)
+                                            if let y = al.year {
+                                                Text(y).font(.caption).foregroundStyle(Color.Theme.textSecondary)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            ProgressView()
+                        }
+                    }
+                } else {
+                    if viewModel.searchFailed {
+                        Text("Search didn't work. Try again.").foregroundStyle(Color.Theme.error)
+                    } else if !viewModel.isSearching,
+                              viewModel.query.trimmingCharacters(in: .whitespaces).count >= SharePickerViewModel.minQuery,
+                              viewModel.results.isEmpty {
+                        Text("No artists found.").foregroundStyle(Color.Theme.textSecondary)
+                    }
+                    ForEach(viewModel.results) { a in
+                        Button { Task { await viewModel.open(a) } } label: {
+                            HStack(spacing: 10) {
+                                CachedAsyncImage(url: a.imageUrl?.fullImageURL, cornerRadius: 20)
+                                    .frame(width: 40, height: 40)
+                                Text(a.artistName).foregroundStyle(Color.Theme.textPrimary)
+                            }
+                        }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.Theme.bgBase)
+            .disabled(sending)
+            .searchable(text: $viewModel.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search artists")
+            // Debounced: waits for a pause in typing, and a newer query cancels this one.
+            .task(id: viewModel.query) {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                await viewModel.search()
+            }
+            .navigationTitle(viewModel.artist?.artistName ?? "Share music")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if viewModel.artist != nil {
+                        Button("Back") { viewModel.artist = nil }
+                    } else {
+                        Button("Cancel") { dismiss() }
+                    }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func pick(_ type: String, _ id: Int) {
+        sending = true
+        Task {
+            if await onPick(type, id) { dismiss() }
+            sending = false
+        }
     }
 }

@@ -102,6 +102,27 @@ final class GroupChatViewModel {
         }
     }
 
+    /// Sends an album or artist as a card on its own. True when it went.
+    @MainActor
+    func share(type: String, id: Int) async -> Bool {
+        guard !isSending else { return false }
+        isSending = true
+        sendError = nil
+        defer { isSending = false }
+        do {
+            let m: GroupMessage = try await APIClient.shared.request(
+                endpoint: .sendGroupMessage(id: groupId),
+                body: SendGroupMessageBody(content: "", shareType: type, shareId: id)
+            )
+            if !messages.contains(where: { $0.id == m.id }) { messages.append(m) }
+            lastReadId = max(lastReadId, m.id)
+            return true
+        } catch {
+            sendError = groupErrorText(error, "Couldn't share that. Try again.")
+            return false
+        }
+    }
+
     @MainActor
     private func markReadIfNew() async -> Bool {
         guard let last = messages.last?.id, last > lastReadId else { return false }
@@ -229,5 +250,50 @@ final class NewGroupViewModel {
             errorMessage = groupErrorText(error, "Couldn't start the group. Try again.")
             return nil
         }
+    }
+}
+
+/// Finding music to share: search an artist, then their albums.
+@Observable
+final class SharePickerViewModel {
+    static let minQuery = 2
+
+    var query = ""
+    var results: [Artist] = []
+    var isSearching = false
+    var searchFailed = false
+    var artist: Artist?
+    var albums: [Album]?
+
+    /// Runs the search for the current query (the view debounces it).
+    @MainActor
+    func search() async {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard term.count >= Self.minQuery else {
+            results = []
+            return
+        }
+        isSearching = true
+        defer { isSearching = false }
+        do {
+            let r: PaginatedArtistResponse = try await APIClient.shared.request(
+                endpoint: .artists,
+                queryItems: [URLQueryItem(name: "search", value: term), URLQueryItem(name: "limit", value: "8")]
+            )
+            // A slower answer for an older query doesn't replace a newer one.
+            guard term == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+            results = r.artists
+            searchFailed = false
+        } catch {
+            searchFailed = true
+        }
+    }
+
+    @MainActor
+    func open(_ a: Artist) async {
+        artist = a
+        albums = nil
+        let r: SingleArtistResponse? = try? await APIClient.shared.request(endpoint: .artist(id: a.artistId))
+        albums = r?.artist.albums ?? []
     }
 }
