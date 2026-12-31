@@ -129,9 +129,16 @@ final class PushManager {
         receivedWhileOpen += 1
     }
 
+    /// A tapped push: messages open Messages (and the group), everything
+    /// else the notifications screen. `type` and `groupId` come from the
+    /// push's payload (nineByFourApi #216).
     @MainActor
-    func opened() {
-        router?.openNotifications()
+    func opened(type: String? = nil, groupId: Int? = nil) {
+        switch type {
+        case "group_message": router?.openMessages(groupId: groupId)
+        case "direct_message": router?.openMessages(groupId: nil)
+        default: router?.openNotifications()
+        }
     }
 
     @MainActor
@@ -172,11 +179,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return [.banner, .list, .sound, .badge]
     }
 
-    // Tapping a push opens the notifications screen.
+    // Tapping a push opens what it's about: a chat, or the notifications.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        await MainActor.run { PushManager.shared.opened() }
+        let info = response.notification.request.content.userInfo
+        let type = info["type"] as? String
+        let groupId = (info["group_id"] as? Int) ?? (info["group_id"] as? NSNumber)?.intValue
+        await MainActor.run { PushManager.shared.opened(type: type, groupId: groupId) }
     }
 }
