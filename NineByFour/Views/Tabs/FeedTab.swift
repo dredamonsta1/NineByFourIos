@@ -14,6 +14,10 @@ struct FeedTab: View {
     @State private var showBars = false
     /// Bar of the week prompt page.
     @State private var promptRoute: PromptRoute?
+    /// The bell: unread count and the notifications list.
+    @State private var notifications = NotificationsViewModel()
+    @State private var showNotifications = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -123,6 +127,15 @@ struct FeedTab: View {
                 if authManager.isAuthenticated {
                     ToolbarItem(placement: .navigationBarTrailing) {
                         Button {
+                            showNotifications = true
+                        } label: {
+                            NotificationBell(badge: notifications.badge)
+                        }
+                    }
+                }
+                if authManager.isAuthenticated {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button {
                             showPostCreator = true
                         } label: {
                             Image(systemName: "plus.circle.fill")
@@ -139,6 +152,9 @@ struct FeedTab: View {
             }
             .navigationDestination(item: $promptRoute) { route in
                 PromptView(promptId: route.id)
+            }
+            .navigationDestination(isPresented: $showNotifications) {
+                NotificationsView(viewModel: notifications)
             }
             .sheet(isPresented: $showPostCreator) {
                 PostCreatorView(viewModel: viewModel)
@@ -161,6 +177,19 @@ struct FeedTab: View {
                 await reload()
             }
         }
+        // Check the bell every minute while this tab is on screen and the app
+        // is active; restarts on sign-in/out and when the app comes back.
+        .task(id: BellPoll(signedIn: isSignedIn, active: scenePhase == .active)) {
+            guard isSignedIn else {
+                notifications.reset()
+                return
+            }
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await notifications.refreshUnread()
+                try? await Task.sleep(for: .seconds(NotificationsViewModel.pollSeconds))
+            }
+        }
     }
 
     private var isSignedIn: Bool { authManager.isAuthenticated }
@@ -170,6 +199,11 @@ struct FeedTab: View {
         await viewModel.loadFeed(signedIn: signedIn)
         loadedSignedIn = signedIn
     }
+}
+
+private struct BellPoll: Equatable {
+    let signedIn: Bool
+    let active: Bool
 }
 
 struct PromptRoute: Identifiable, Hashable {
