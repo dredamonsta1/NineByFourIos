@@ -70,6 +70,14 @@ struct NotificationsView: View {
                 .refreshable { await viewModel.load() }
             }
         }
+        // Push is off in Settings: say so, with a way there.
+        .safeAreaInset(edge: .top) {
+            if PushManager.shared.permission == .denied {
+                PushOffRow()
+            }
+        }
+        // The first visit asks for push permission (the prompt has context here).
+        .task { await PushManager.shared.askIfNeeded() }
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(.dark, for: .navigationBar)
@@ -130,5 +138,32 @@ private struct NotificationRow: View {
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
+    }
+}
+
+/// Shown above the list when push notifications are turned off for StanBox.
+private struct PushOffRow: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "bell.slash.fill")
+                    .foregroundStyle(Color.Theme.textSecondary)
+                Text("Push notifications are off. Turn them on in Settings to hear about follows and comments.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote)
+                    .foregroundStyle(Color.Theme.textSecondary)
+            }
+            .padding(12)
+            .background(Color.Theme.bgSurface)
+        }
+        .accessibilityHint("Opens Settings")
     }
 }

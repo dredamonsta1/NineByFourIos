@@ -82,6 +82,9 @@ nonisolated enum APIEndpoint: Sendable {
     case notifications
     case notificationsUnreadCount
     case markNotificationsRead
+    // Push notifications: this phone's APNs token
+    case registerPushDevice
+    case removePushDevice(token: String)
 
     // Timestamped song comments (the PlayerBar comment button)
     case createSongComment
@@ -220,6 +223,8 @@ nonisolated enum APIEndpoint: Sendable {
         case .notifications: return "/notifications"
         case .notificationsUnreadCount: return "/notifications/unread-count"
         case .markNotificationsRead: return "/notifications/read"
+        case .registerPushDevice: return "/push/devices"
+        case .removePushDevice(let token): return "/push/devices/\(token)"
         case .createSongComment: return "/song-comments"
         case .songCommentsForPost(let id): return "/song-comments/post/\(id)"
         case .songCommentsForAlbum(let id): return "/song-comments/album/\(id)"
@@ -332,7 +337,7 @@ nonisolated enum APIEndpoint: Sendable {
              .blockUser, .reportContent, .musicPersonality,
              .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom,
              .annotateLine, .voteAnnotation, .createSongComment, .triviaAnswer,
-             .rsvpEvent, .markNotificationsRead:
+             .rsvpEvent, .markNotificationsRead, .registerPushDevice:
             return .POST
 
         case .markConversationRead, .musicPersonalityVisibility, .decideRsvp:
@@ -341,7 +346,7 @@ nonisolated enum APIEndpoint: Sendable {
         case .deleteFeedPost, .deleteImagePost,
              .removeFromProfileList, .unfollow,
              .deleteEvent, .deleteAccount, .unblockUser,
-             .unvoteAnnotation, .deleteAnnotation, .cancelRsvp:
+             .unvoteAnnotation, .deleteAnnotation, .cancelRsvp, .removePushDevice:
             return .DELETE
 
         default:

@@ -8,7 +8,10 @@ import Observation
 final class NotificationsViewModel {
     static let pollSeconds: Double = 60
 
-    var unreadCount = 0
+    /// Also the app icon badge, so the two never disagree.
+    var unreadCount = 0 {
+        didSet { if unreadCount != oldValue { setBadge(unreadCount) } }
+    }
     var items: [AppNotification] = []
     var nextBefore: Int?
     var isLoading = false
@@ -18,6 +21,7 @@ final class NotificationsViewModel {
     private let fetchPage: @MainActor (Int?) async throws -> NotificationsPage
     private let fetchUnread: @MainActor () async throws -> Int
     private let markAll: @MainActor () async throws -> Int
+    private let setBadge: @MainActor (Int) -> Void
 
     init(
         fetchPage: @escaping @MainActor (Int?) async throws -> NotificationsPage = { before in
@@ -35,11 +39,13 @@ final class NotificationsViewModel {
                 endpoint: .markNotificationsRead, body: MarkAllNotificationsRead()
             )
             return r.unreadCount
-        }
+        },
+        setBadge: @escaping @MainActor (Int) -> Void = { PushManager.setBadge($0) }
     ) {
         self.fetchPage = fetchPage
         self.fetchUnread = fetchUnread
         self.markAll = markAll
+        self.setBadge = setBadge
     }
 
     /// A failed check leaves the badge as it was.

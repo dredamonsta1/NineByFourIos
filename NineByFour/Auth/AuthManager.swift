@@ -88,6 +88,9 @@ final class AuthManager {
 
     @MainActor
     func logout() {
+        // Read before it's deleted: removing this phone's push token is
+        // signed with it.
+        PushManager.shared.signedOut(jwt: KeychainHelper.shared.getToken())
         KeychainHelper.shared.deleteToken()
         currentUser = nil
         isAuthenticated = false
