@@ -22,6 +22,17 @@ final class Router {
     /// tab opens it and clears this, including on a cold start.
     var notificationsRequested = false
 
+    /// Set when a tapped group-message push should open that group. The
+    /// Messages tab opens it and clears this.
+    var pendingGroupId: Int?
+
+    /// A tapped message push: the Messages tab, and the group if it's one.
+    @MainActor
+    func openMessages(groupId: Int?) {
+        selectedTab = .messages
+        pendingGroupId = groupId
+    }
+
     @MainActor
     func openNotifications() {
         selectedTab = .feed

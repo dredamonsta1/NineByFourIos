@@ -31,7 +31,7 @@ struct MainTabView: View {
                 .tabItem {
                     Label("Messages", systemImage: "envelope.fill")
                 }
-                .badge(messagesViewModel.unreadCount)
+                .badge(messagesViewModel.totalUnreadCount)
                 .tag(Router.Tab.messages)
 
             LibraryTab()

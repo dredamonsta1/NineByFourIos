@@ -85,6 +85,18 @@ nonisolated enum APIEndpoint: Sendable {
     // Push notifications: this phone's APNs token
     case registerPushDevice
     case removePushDevice(token: String)
+    // Group chats
+    case groups
+    case groupsUnreadCount
+    case createGroup
+    case group(id: Int)
+    case renameGroup(id: Int)
+    case addGroupMembers(id: Int)
+    case removeGroupMember(groupId: Int, userId: Int)
+    case muteGroup(id: Int)
+    case groupMessages(id: Int)
+    case sendGroupMessage(id: Int)
+    case markGroupRead(id: Int)
 
     // Timestamped song comments (the PlayerBar comment button)
     case createSongComment
@@ -225,6 +237,14 @@ nonisolated enum APIEndpoint: Sendable {
         case .markNotificationsRead: return "/notifications/read"
         case .registerPushDevice: return "/push/devices"
         case .removePushDevice(let token): return "/push/devices/\(token)"
+        case .groups, .createGroup: return "/groups"
+        case .groupsUnreadCount: return "/groups/unread-count"
+        case .group(let id), .renameGroup(let id): return "/groups/\(id)"
+        case .addGroupMembers(let id): return "/groups/\(id)/members"
+        case .removeGroupMember(let groupId, let userId): return "/groups/\(groupId)/members/\(userId)"
+        case .muteGroup(let id): return "/groups/\(id)/mute"
+        case .groupMessages(let id), .sendGroupMessage(let id): return "/groups/\(id)/messages"
+        case .markGroupRead(let id): return "/groups/\(id)/read"
         case .createSongComment: return "/song-comments"
         case .songCommentsForPost(let id): return "/song-comments/post/\(id)"
         case .songCommentsForAlbum(let id): return "/song-comments/album/\(id)"
@@ -337,16 +357,19 @@ nonisolated enum APIEndpoint: Sendable {
              .blockUser, .reportContent, .musicPersonality,
              .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom,
              .annotateLine, .voteAnnotation, .createSongComment, .triviaAnswer,
-             .rsvpEvent, .markNotificationsRead, .registerPushDevice:
+             .rsvpEvent, .markNotificationsRead, .registerPushDevice,
+             .createGroup, .addGroupMembers, .sendGroupMessage, .markGroupRead:
             return .POST
 
-        case .markConversationRead, .musicPersonalityVisibility, .decideRsvp:
+        case .markConversationRead, .musicPersonalityVisibility, .decideRsvp,
+             .renameGroup, .muteGroup:
             return .PATCH
 
         case .deleteFeedPost, .deleteImagePost,
              .removeFromProfileList, .unfollow,
              .deleteEvent, .deleteAccount, .unblockUser,
-             .unvoteAnnotation, .deleteAnnotation, .cancelRsvp, .removePushDevice:
+             .unvoteAnnotation, .deleteAnnotation, .cancelRsvp, .removePushDevice,
+             .removeGroupMember:
             return .DELETE
 
         default:

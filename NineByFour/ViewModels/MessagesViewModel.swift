@@ -5,6 +5,15 @@ import Observation
 final class MessagesViewModel {
     var conversations: [Conversation] = []
     var unreadCount: Int = 0
+    // Group chats (nineByFourApi #216)
+    var groups: [ChatGroup] = []
+    var groupsLoaded = false
+    var groupsError: String?
+
+    /// Unread group messages, from the list.
+    var groupUnreadCount: Int { groups.reduce(0) { $0 + $1.unreadCount } }
+    /// The Messages tab badge: direct and group messages together.
+    var totalUnreadCount: Int { unreadCount + groupUnreadCount }
     var isLoading = false
     var errorMessage: String?
 
@@ -40,6 +49,27 @@ final class MessagesViewModel {
         }
     }
 
+    @MainActor
+    func loadGroups() async {
+        do {
+            let r: GroupsResponse = try await APIClient.shared.request(endpoint: .groups)
+            groups = r.groups
+            groupsError = nil
+        } catch {
+            if groups.isEmpty { groupsError = "Couldn't load your groups." }
+        }
+        groupsLoaded = true
+    }
+
+    /// Signed out: nothing to show.
+    @MainActor
+    func reset() {
+        conversations = []
+        unreadCount = 0
+        groups = []
+        groupsLoaded = false
+    }
+
     func startPolling() {
         stopPolling()
         pollingTask = Task { @MainActor [weak self] in
@@ -52,6 +82,7 @@ final class MessagesViewModel {
                 try? await Task.sleep(for: .seconds(5))
                 guard !Task.isCancelled else { break }
                 await self.loadConversations()
+                await self.loadGroups()
             }
         }
     }
