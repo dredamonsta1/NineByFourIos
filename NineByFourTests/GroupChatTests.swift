@@ -185,6 +185,43 @@ extension StubServerSuites {
             #expect(vm.newMessageText.isEmpty)
         }
 
+        @Test func sharingAnAlbumSendsACard() async throws {
+            StubURLProtocol.stub("POST", "/groups/1/messages", status: 201, body: #"{"id":12,"group_id":1,"sender_id":4,"kind":"text","content":"","created_at":"2026-12-31T12:10:00.000Z","sender_username":"fanone","share":{"title":"Netflix & Deal","subtitle":"03 Greedo","image_url":null,"artist_id":1}}"#)
+            let vm = GroupChatViewModel(groupId: 1)
+            let ok = await signedIn { await vm.share(type: "album", id: 12) }
+            #expect(ok)
+            let sent = try #require(body(StubURLProtocol.requests.last))
+            #expect(sent["content"] as? String == "")
+            #expect(sent["share_type"] as? String == "album")
+            #expect(sent["share_id"] as? Int == 12)
+            #expect(vm.messages.first?.share?.title == "Netflix & Deal")
+        }
+
+        @Test func aPlainMessageSendsNoShareFields() async throws {
+            StubURLProtocol.stub("POST", "/groups/1/messages", status: 201, body: #"{"id":13,"group_id":1,"sender_id":4,"kind":"text","content":"yo","created_at":"2026-12-31T12:10:00.000Z","share":null}"#)
+            let vm = GroupChatViewModel(groupId: 1)
+            vm.newMessageText = "yo"
+            await signedIn { await vm.send() }
+            #expect(body(StubURLProtocol.requests.last)?.keys.sorted() == ["content"])
+        }
+
+        @Test func thePickerSearchesArtistsThenListsTheirAlbums() async {
+            StubURLProtocol.stub("GET", "/artists", body: #"{"artists":[{"artist_id":1,"artist_name":"03 Greedo","image_url":null}]}"#)
+            StubURLProtocol.stub("GET", "/artists/1", body: #"{"artist":{"artist_id":1,"artist_name":"03 Greedo","albums":[{"album_id":12,"artist_id":1,"album_name":"Netflix & Deal","year":2019}]}}"#)
+            let vm = SharePickerViewModel()
+            vm.query = "g"
+            await vm.search()
+            #expect(StubURLProtocol.calls.isEmpty)
+            vm.query = "greedo"
+            await vm.search()
+            let q = StubURLProtocol.requests.last?.url?.query ?? ""
+            #expect(q.contains("search=greedo") && q.contains("limit=8"))
+            #expect(vm.results.map(\.artistName) == ["03 Greedo"])
+            await vm.open(vm.results[0])
+            #expect(vm.albums?.map(\.albumName) == ["Netflix & Deal"])
+            #expect(vm.albums?.first?.year == "2019")
+        }
+
         @Test func startingAGroupOffersOnlyMutualsAndSendsTheIds() async throws {
             StubURLProtocol.stub("GET", "/users/4/following", body: #"[{"user_id":6,"username":"zed"},{"user_id":5,"username":"fantwo"},{"user_id":8,"username":"oneway"}]"#)
             StubURLProtocol.stub("GET", "/users/4/followers", body: #"[{"user_id":5,"username":"fantwo"},{"user_id":6,"username":"zed"}]"#)

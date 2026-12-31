@@ -171,7 +171,19 @@ struct AddGroupMembersBody: Encodable {
     enum CodingKeys: String, CodingKey { case userIds = "user_ids" }
 }
 
-struct SendGroupMessageBody: Encodable { let content: String }
+struct SendGroupMessageBody: Encodable {
+    let content: String
+    /// "album" or "artist" with its id adds a card; nil sends plain text
+    /// (synthesized Encodable leaves nil fields out).
+    var shareType: String?
+    var shareId: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case content
+        case shareType = "share_type"
+        case shareId = "share_id"
+    }
+}
 
 /// POST with no fields; encodes as {}.
 struct EmptyBody: Encodable {}
