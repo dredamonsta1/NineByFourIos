@@ -32,11 +32,14 @@ actor APIClient {
 
     // MARK: - Void Request (no response body)
 
+    /// `bearer` signs the request with that token instead of the Keychain's:
+    /// sign-out uses it to remove the push token after the Keychain is cleared.
     func requestVoid(
         endpoint: APIEndpoint,
-        body: Encodable? = nil
+        body: Encodable? = nil,
+        bearer: String? = nil
     ) async throws {
-        let request = try buildRequest(endpoint: endpoint, body: body)
+        let request = try buildRequest(endpoint: endpoint, body: body, bearer: bearer)
         let (data, response) = try await performRequest(request)
         try validateResponse(response, data: data)
     }
@@ -75,7 +78,8 @@ actor APIClient {
     private func buildRequest(
         endpoint: APIEndpoint,
         body: Encodable? = nil,
-        queryItems: [URLQueryItem]? = nil
+        queryItems: [URLQueryItem]? = nil,
+        bearer: String? = nil
     ) throws -> URLRequest {
         var request = try buildBaseRequest(endpoint: endpoint, queryItems: queryItems)
         request.httpMethod = endpoint.method.rawValue
@@ -85,7 +89,9 @@ actor APIClient {
             request.httpBody = try JSONEncoder().encode(body)
         }
 
-        if endpoint.requiresAuth {
+        if let bearer {
+            request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
+        } else if endpoint.requiresAuth {
             try injectAuth(&request)
         } else if endpoint.attachesAuthWhenAvailable, let token = KeychainHelper.shared.getToken() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

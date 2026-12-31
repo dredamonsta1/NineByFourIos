@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct StanboxApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var authManager = AuthManager()
     @State private var audioPlayer = AudioPlayer()
     @State private var router = Router()
@@ -18,6 +19,12 @@ struct StanboxApp: App {
                 // Universal links (onstanbox.com/i/CODE) arrive here too.
                 .onOpenURL { url in
                     pendingInvite.handle(url, signedIn: authManager.isAuthenticated)
+                }
+                // Push: re-send this phone's token on every signed-in start
+                // (never prompts; the notifications screen asks the first time).
+                .task(id: authManager.isAuthenticated) {
+                    PushManager.shared.router = router
+                    if authManager.isAuthenticated { await PushManager.shared.registerIfAllowed() }
                 }
         }
     }

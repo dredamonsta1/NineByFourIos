@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FeedTab: View {
+    @Environment(Router.self) private var router
     @Environment(AuthManager.self) private var authManager
     @State private var viewModel = FeedViewModel()
     @State private var showPostCreator = false
@@ -189,6 +190,17 @@ struct FeedTab: View {
                 await notifications.refreshUnread()
                 try? await Task.sleep(for: .seconds(NotificationsViewModel.pollSeconds))
             }
+        }
+        // A push arrived while the app was open: refresh the bell now.
+        .onChange(of: PushManager.shared.receivedWhileOpen) {
+            if isSignedIn { Task { await notifications.refreshUnread() } }
+        }
+        // A tapped push asked for the notifications screen (also on a cold
+        // start, when this tab appears after the request was made).
+        .onChange(of: router.notificationsRequested, initial: true) { _, requested in
+            guard requested else { return }
+            router.notificationsRequested = false
+            if isSignedIn { showNotifications = true }
         }
     }
 

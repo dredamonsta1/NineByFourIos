@@ -18,6 +18,16 @@ final class Router {
 
     var selectedTab: Tab = .home
 
+    /// Set when a tapped push should open the notifications screen. The Feed
+    /// tab opens it and clears this, including on a cold start.
+    var notificationsRequested = false
+
+    @MainActor
+    func openNotifications() {
+        selectedTab = .feed
+        notificationsRequested = true
+    }
+
     @MainActor
     func openLibrary() {
         selectedTab = .library
