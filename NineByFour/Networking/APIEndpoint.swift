@@ -24,6 +24,10 @@ nonisolated enum APIEndpoint: Sendable {
     case artist(id: Int)
     /// The newest artists, for the Recently added strip (Story 13).
     case recentArtists
+    /// Artists in the same Top 20s as this one ("Fans also love").
+    case relatedArtists(id: Int)
+    /// Artists with a similar sound: shared genre tags plus co-listing (Story 29).
+    case similarArtists(id: Int)
 
     // MARK: - Albums (Pillar B commerce)
     case albumStream(id: Int)
@@ -194,6 +198,8 @@ nonisolated enum APIEndpoint: Sendable {
         case .artists: return "/artists"
         case .artist(let id): return "/artists/\(id)"
         case .recentArtists: return "/artists/recent"
+        case .relatedArtists(let id): return "/artists/\(id)/related"
+        case .similarArtists(let id): return "/artists/\(id)/similar"
 
         // Albums
         case .albumStream(let id): return "/albums/\(id)/stream"
@@ -322,7 +328,8 @@ nonisolated enum APIEndpoint: Sendable {
              .publicFeed, .newReleases, .lyricSongs, .lyricsPage, .recentBars,
              .barPrompts, .barPrompt, .triviaToday, .triviaAnswer, .triviaStats,
              .songCommentsForPost, .songCommentsForAlbum, .songCommentsForTrack, .songCommentsForLive,
-             .eventsNearby, .event, .artistEmotes, .signupStatus, .usernameAvailable, .invite:
+             .eventsNearby, .event, .artistEmotes, .signupStatus, .usernameAvailable, .invite,
+             .relatedArtists, .similarArtists:
             return false
         default:
             return true
