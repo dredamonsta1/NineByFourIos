@@ -29,6 +29,13 @@ struct InfoPlistTests {
         #expect((info["NSCameraUsageDescription"] as? String)?.contains("live in a room") == true)
         #expect(info["ITSAppUsesNonExemptEncryption"] as? Bool == false)
     }
+
+    // Every file in the NineByFour folder is copied into the app, so notes
+    // kept there shipped to every phone. They live at the repo root now.
+    @Test func shipsNoDeveloperNotes() {
+        #expect(Bundle.main.url(forResource: "CLAUDE", withExtension: "md") == nil)
+        #expect(Bundle.main.urls(forResourcesWithExtension: "md", subdirectory: nil)?.isEmpty ?? true)
+    }
 }
 
 // The brand display face (Unbounded) ships in the app and loads at 800.
