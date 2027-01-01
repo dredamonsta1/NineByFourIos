@@ -1,4 +1,6 @@
 import Foundation
+import CoreText
+import UIKit
 import Testing
 @testable import NineByFour
 
@@ -26,5 +28,22 @@ struct InfoPlistTests {
         #expect((info["NSMicrophoneUsageDescription"] as? String)?.contains("live room") == true)
         #expect((info["NSCameraUsageDescription"] as? String)?.contains("live in a room") == true)
         #expect(info["ITSAppUsesNonExemptEncryption"] as? Bool == false)
+    }
+}
+
+// The brand display face (Unbounded) ships in the app and loads at 800.
+@Suite struct BrandFontTests {
+    @Test func theBundledFontIsRegisteredAndLoads() {
+        let fonts = Bundle.main.object(forInfoDictionaryKey: "UIAppFonts") as? [String]
+        #expect(fonts == ["Unbounded-VF.ttf"])
+        #expect(Bundle.main.url(forResource: "Unbounded-VF", withExtension: "ttf") != nil)
+        #expect(Bundle.main.url(forResource: "Unbounded-OFL", withExtension: "txt") != nil)
+        #expect(BrandFont.uiFont(size: 18).familyName == "Unbounded")
+    }
+
+    @Test func itIsDrawnAtTheWebsWeight() {
+        let font = BrandFont.uiFont(size: 18) as CTFont
+        let variation = CTFontCopyVariation(font) as? [Int: CGFloat]
+        #expect(variation?[0x7767_6874] == 800)
     }
 }

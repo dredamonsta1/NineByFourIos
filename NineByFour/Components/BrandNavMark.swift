@@ -15,7 +15,7 @@ import SwiftUI
 /// Both remain correct where they are used — the full lockup is the auth-page
 /// hero. Neither is a wordmark, which is the thing a nav bar actually wants.
 ///
-/// Matches the web's treatment: heavy weight, slight negative tracking, and
+/// Matches the web's treatment: Unbounded at 800 (BrandFont), slight negative tracking, and
 /// WHITE rather than chartreuse. The brand rule reserves the contrast colour
 /// for action; a chartreuse wordmark would make identity compete with the
 /// things it sits above.
@@ -23,7 +23,7 @@ struct BrandNavMark: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             Text("StanBox")
-                .font(.system(size: 19, weight: .heavy))
+                .font(.brandDisplay(size: 18))
                 .kerning(-0.2)
                 .foregroundStyle(Color.Theme.textBright)
                 .accessibilityAddTraits(.isHeader)
