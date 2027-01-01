@@ -1,141 +1,167 @@
 import SwiftUI
 
+/// An artist's page in a sheet. Tapping an artist in its "Fans also love"
+/// strip pushes that artist's page onto the same sheet; Back returns, the
+/// close button shuts the whole sheet.
 struct ArtistDetailSheet: View {
     let artistId: Int
-    @State private var viewModel = ArtistDetailViewModel()
     @Environment(\.dismiss) private var dismiss
-    @Environment(AuthManager.self) private var authManager
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color.Theme.bgBase.ignoresSafeArea()
+            ArtistDetailPage(artistId: artistId, onClose: { dismiss() })
+                .navigationDestination(for: ArtistRoute.self) { route in
+                    ArtistDetailPage(artistId: route.artistId, onClose: { dismiss() })
+                }
+        }
+    }
+}
 
-                if viewModel.isLoading {
-                    LoadingStateView()
-                } else if let error = viewModel.errorMessage {
-                    ErrorStateView(message: error) {
-                        Task { await viewModel.loadArtist(id: artistId) }
-                    }
-                } else if let artist = viewModel.artist {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
-                            // Hero image
-                            CachedAsyncImage(url: artist.imageUrl?.fullImageURL, cornerRadius: 0)
-                                .frame(height: 280)
-                                .frame(maxWidth: .infinity)
-                                .clipped()
+/// A pushed artist page inside ArtistDetailSheet.
+struct ArtistRoute: Hashable {
+    let artistId: Int
+}
 
-                            VStack(alignment: .leading, spacing: 12) {
-                                // Name + AKA
-                                Text(artist.artistName)
-                                    .font(.title.bold())
-                                    .foregroundStyle(Color.Theme.textBright)
+private struct ArtistDetailPage: View {
+    let artistId: Int
+    let onClose: () -> Void
+    @State private var viewModel = ArtistDetailViewModel()
+    @Environment(AuthManager.self) private var authManager
 
-                                if let aka = artist.aka, !aka.isEmpty {
-                                    Text("AKA: \(aka)")
-                                        .font(.subheadline)
-                                        .foregroundStyle(Color.Theme.textSecondary)
-                                }
+    var body: some View {
+        ZStack {
+            Color.Theme.bgBase.ignoresSafeArea()
 
-                                // Info chips
-                                FlowLayout(spacing: 8) {
-                                    if let genre = artist.genre, !genre.isEmpty {
-                                        InfoChip(icon: "music.note", text: genre)
-                                    }
-                                    if let place = artist.place {
-                                        InfoChip(icon: "mappin", text: place)
-                                    }
-                                    // Some non-US artists carry their country
-                                    // as the region too; don't show it twice.
-                                    if let region = artist.region, !region.isEmpty, region != artist.place {
-                                        InfoChip(icon: "globe", text: region)
-                                    }
-                                    if let label = artist.label, !label.isEmpty {
-                                        InfoChip(icon: "building.2", text: label)
-                                    }
-                                }
+            if viewModel.isLoading {
+                LoadingStateView()
+            } else if let error = viewModel.errorMessage {
+                ErrorStateView(message: error) {
+                    Task { await viewModel.loadArtist(id: artistId) }
+                }
+            } else if let artist = viewModel.artist {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        // Hero image
+                        CachedAsyncImage(url: artist.imageUrl?.fullImageURL, cornerRadius: 0)
+                            .frame(height: 280)
+                            .frame(maxWidth: .infinity)
+                            .clipped()
 
-                                // Artist "world" link-outs
-                                if hasWorldLinks(artist) {
-                                    FlowLayout(spacing: 8) {
-                                        if let url = nonEmptyURL(artist.websiteUrl) {
-                                            WorldLink(label: "Website", systemImage: "link", url: url)
-                                        }
-                                        if let url = nonEmptyURL(artist.merchUrl) {
-                                            WorldLink(label: "Shop", systemImage: "bag", url: url)
-                                        }
-                                        if let url = nonEmptyURL(artist.newsletterUrl) {
-                                            WorldLink(label: "Newsletter", systemImage: "envelope", url: url)
-                                        }
-                                    }
-                                }
+                        VStack(alignment: .leading, spacing: 12) {
+                            // Name + AKA
+                            Text(artist.artistName)
+                                .font(.title.bold())
+                                .foregroundStyle(Color.Theme.textBright)
 
-                                // Clout + Top 20. Clout is how many Top 20s the artist
-                                // is in, counted on the server, so it's a number to read,
-                                // not a button: the way to give clout is the Top 20 button.
-                                // Hidden below PublicCount.threshold: a small number
-                                // reads as "nobody is here".
-                                HStack(spacing: 8) {
-                                    if PublicCount.shows(artist.count) {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "flame.fill")
-                                            Text("\(artist.count ?? 0)")
-                                        }
-                                        .font(.subheadline.bold())
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 8)
-                                        .foregroundStyle(Color.Theme.hot)
-                                        .accessibilityElement(children: .combine)
-                                        .accessibilityLabel("Clout \(artist.count ?? 0)")
-                                    }
-
-                                    if authManager.isAuthenticated {
-                                        TopTwentyButton(viewModel: viewModel, isAuthenticated: authManager.isAuthenticated)
-                                    }
-
-                                    Spacer()
-                                }
-
-                                // Discography
-                                if let albums = artist.albums, !albums.isEmpty {
-                                    Divider().background(Color.Theme.borderDefault)
-
-                                    Text("Discography")
-                                        .font(.headline)
-                                        .foregroundStyle(Color.Theme.textPrimary)
-
-                                    LazyVStack(spacing: 10) {
-                                        ForEach(albums) { album in
-                                            AlbumRow(
-                                                album: album,
-                                                viewModel: viewModel,
-                                                authManager: authManager
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Archive.org bootlegs. Renders nothing at
-                                // all for artists without recordings, which
-                                // is most of them — including its own
-                                // divider, so no stray rule is left behind.
-                                LiveRecordingsSection(artistId: artistId)
+                            if let aka = artist.aka, !aka.isEmpty {
+                                Text("AKA: \(aka)")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.Theme.textSecondary)
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 24)
+
+                            // Info chips
+                            FlowLayout(spacing: 8) {
+                                if let genre = artist.genre, !genre.isEmpty {
+                                    InfoChip(icon: "music.note", text: genre)
+                                }
+                                if let place = artist.place {
+                                    InfoChip(icon: "mappin", text: place)
+                                }
+                                // Some non-US artists carry their country
+                                // as the region too; don't show it twice.
+                                if let region = artist.region, !region.isEmpty, region != artist.place {
+                                    InfoChip(icon: "globe", text: region)
+                                }
+                                if let label = artist.label, !label.isEmpty {
+                                    InfoChip(icon: "building.2", text: label)
+                                }
+                            }
+
+                            // Artist "world" link-outs
+                            if hasWorldLinks(artist) {
+                                FlowLayout(spacing: 8) {
+                                    if let url = nonEmptyURL(artist.websiteUrl) {
+                                        WorldLink(label: "Website", systemImage: "link", url: url)
+                                    }
+                                    if let url = nonEmptyURL(artist.merchUrl) {
+                                        WorldLink(label: "Shop", systemImage: "bag", url: url)
+                                    }
+                                    if let url = nonEmptyURL(artist.newsletterUrl) {
+                                        WorldLink(label: "Newsletter", systemImage: "envelope", url: url)
+                                    }
+                                }
+                            }
+
+                            // Clout + Top 20. Clout is how many Top 20s the artist
+                            // is in, counted on the server, so it's a number to read,
+                            // not a button: the way to give clout is the Top 20 button.
+                            // Hidden below PublicCount.threshold: a small number
+                            // reads as "nobody is here".
+                            HStack(spacing: 8) {
+                                if PublicCount.shows(artist.count) {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "flame.fill")
+                                        Text("\(artist.count ?? 0)")
+                                    }
+                                    .font(.subheadline.bold())
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 8)
+                                    .foregroundStyle(Color.Theme.hot)
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityLabel("Clout \(artist.count ?? 0)")
+                                }
+
+                                if authManager.isAuthenticated {
+                                    TopTwentyButton(viewModel: viewModel, isAuthenticated: authManager.isAuthenticated)
+                                }
+
+                                Spacer()
+                            }
+
+                            // Other artists, sideways. Above the
+                            // discography so it's in view without a
+                            // long scroll past every album.
+                            SimilarArtistsStrip(artistId: artistId)
+
+                            // Discography
+                            if let albums = artist.albums, !albums.isEmpty {
+                                Divider().background(Color.Theme.borderDefault)
+
+                                Text("Discography")
+                                    .font(.headline)
+                                    .foregroundStyle(Color.Theme.textPrimary)
+
+                                LazyVStack(spacing: 10) {
+                                    ForEach(albums) { album in
+                                        AlbumRow(
+                                            album: album,
+                                            viewModel: viewModel,
+                                            authManager: authManager
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Archive.org bootlegs. Renders nothing at
+                            // all for artists without recordings, which
+                            // is most of them — including its own
+                            // divider, so no stray rule is left behind.
+                            LiveRecordingsSection(artistId: artistId)
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 24)
                     }
                 }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(Color.Theme.textSecondary)
-                    }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { onClose() } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color.Theme.textSecondary)
                 }
+                .accessibilityLabel("Close")
             }
         }
         .task {
