@@ -7,6 +7,9 @@ import SwiftUI
 // only difference is the source URL and the "preview-<id>" track ID.
 struct AlbumPreviewButton: View {
     let album: Album
+    /// The big chartreuse "Play sample" button on Home's billboard, instead
+    /// of the small accent pill.
+    var prominent = false
     @Environment(AudioPlayer.self) private var audioPlayer
     @State private var isFetching = false
     @State private var previewError: String?
@@ -22,18 +25,14 @@ struct AlbumPreviewButton: View {
                 if isBusy {
                     ProgressView()
                         .progressViewStyle(.circular)
-                        .tint(Color.Theme.accent)
+                        .tint(prominent ? Color.Theme.bgBase : Color.Theme.accent)
                         .frame(width: 12, height: 12)
                 } else {
-                    Image(systemName: iconName).font(.caption2)
+                    Image(systemName: iconName).font(prominent ? .caption : .caption2)
                 }
-                Text(labelText).font(.caption2.weight(.semibold))
+                Text(labelText).font(prominent ? .caption.weight(.bold) : .caption2.weight(.semibold))
             }
-            .foregroundStyle(Color.Theme.accent)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Color.Theme.accent.opacity(0.12))
-            .cornerRadius(10)
+            .modifier(PreviewButtonLook(prominent: prominent))
         }
         .buttonStyle(.plain)
         .disabled(isBusy)
@@ -46,16 +45,17 @@ struct AlbumPreviewButton: View {
 
     private var iconName: String {
         if isActive {
+            if prominent { return audioPlayer.isPlaying ? "pause.fill" : "play.fill" }
             return audioPlayer.isPlaying ? "pause.circle.fill" : "play.circle.fill"
         }
-        return "play.circle.fill"
+        return prominent ? "play.fill" : "play.circle.fill"
     }
 
     private var labelText: String {
         if isActive {
             return audioPlayer.isPlaying ? "Playing" : "Paused"
         }
-        return "Preview"
+        return prominent ? "Play sample" : "Preview"
     }
 
     private func handleTap() {
@@ -88,6 +88,27 @@ struct AlbumPreviewButton: View {
         } catch {
             previewError = "Couldn't fetch the preview. Check your connection."
             showPreviewError = true
+        }
+    }
+}
+
+private struct PreviewButtonLook: ViewModifier {
+    let prominent: Bool
+
+    func body(content: Content) -> some View {
+        if prominent {
+            content
+                .foregroundStyle(Color.Theme.bgBase)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.Theme.contrast))
+        } else {
+            content
+                .foregroundStyle(Color.Theme.accent)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Color.Theme.accent.opacity(0.12))
+                .cornerRadius(10)
         }
     }
 }

@@ -29,6 +29,9 @@ final class ArtistListViewModel {
     /// The newest artists (Story 13). Empty if the request fails: the strip
     /// just doesn't show.
     var recent: [Artist] = []
+    /// Artists' own releases on StanBox, for the billboard at the top.
+    /// Catalog albums are left out: empty means the billboard is hidden.
+    var drops: [NewRelease] = []
 
     private var isLoadingMore = false
 
@@ -107,5 +110,17 @@ final class ArtistListViewModel {
     func loadRecent() async {
         let rows: LossyArray<Artist>? = try? await APIClient.shared.request(endpoint: .recentArtists)
         recent = rows?.elements ?? []
+    }
+
+    @MainActor
+    func loadDrops() async {
+        let rows: LossyArray<NewRelease>? = try? await APIClient.shared.request(endpoint: .newReleases)
+        drops = Self.stanboxDrops(rows?.elements ?? [])
+    }
+
+    /// Only releases on StanBox, in the order the server gives (newest drop
+    /// first). A release missing a cover is kept: the card shows a blank tile.
+    nonisolated static func stanboxDrops(_ rows: [NewRelease]) -> [NewRelease] {
+        rows.filter { $0.onStanbox == true }
     }
 }

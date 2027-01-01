@@ -18,6 +18,11 @@ struct HomeTab: View {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 2) {
+                            StanBoxDropsBillboard(drops: viewModel.drops) { id in
+                                selectedArtistId = id
+                            }
+                            .padding(.bottom, 8)
+
                             SearchBar(text: $viewModel.searchText)
                                 .padding(.horizontal, 16)
                                 .onChange(of: viewModel.searchText) {
@@ -92,7 +97,8 @@ struct HomeTab: View {
                     .refreshable {
                         async let list: Void = viewModel.loadArtists()
                         async let recent: Void = viewModel.loadRecent()
-                        _ = await (list, recent)
+                        async let drops: Void = viewModel.loadDrops()
+                        _ = await (list, recent, drops)
                     }
                 }
             }
@@ -110,7 +116,8 @@ struct HomeTab: View {
             if viewModel.artists.isEmpty {
                 async let list: Void = viewModel.loadArtists()
                 async let recent: Void = viewModel.loadRecent()
-                _ = await (list, recent)
+                async let drops: Void = viewModel.loadDrops()
+                _ = await (list, recent, drops)
             }
         }
     }
