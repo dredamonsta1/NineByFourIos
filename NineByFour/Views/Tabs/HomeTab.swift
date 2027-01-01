@@ -96,7 +96,11 @@ struct HomeTab: View {
                     }
                 }
             }
-            .navigationTitle("Rankings")
+            // Only the StanBox wordmark up top: no large "Rankings" heading.
+            // The title stays for VoiceOver; inline mode lets the wordmark
+            // (a principal toolbar item) take its place.
+            .navigationTitle("Home")
+            .navigationBarTitleDisplayMode(.inline)
             .brandedNavBar()
             .toolbarColorScheme(.dark, for: .navigationBar)
             .sheet(item: Binding(
