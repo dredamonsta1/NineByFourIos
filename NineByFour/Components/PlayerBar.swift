@@ -4,10 +4,11 @@ struct PlayerBar: View {
     @Environment(AudioPlayer.self) private var player
     @Environment(AuthManager.self) private var authManager
 
-    @State private var comments = SongCommentsViewModel()
+    /// Shared by every tab's bar (see MainTabView), so switching tabs keeps
+    /// the song's comment markers and any pinned comment.
+    let comments: SongCommentsViewModel
 
     var body: some View {
-        @Bindable var comments = comments
         if let track = player.currentTrack {
             VStack(spacing: 6) {
                 if let pinned = comments.pinnedMarker {
@@ -39,12 +40,6 @@ struct PlayerBar: View {
                     .foregroundStyle(Color.Theme.borderDefault),
                 alignment: .top
             )
-            .task(id: track.id) {
-                await comments.trackChanged(to: track)
-            }
-            .sheet(item: $comments.composer) { composer in
-                SongCommentSheet(composer: composer, comments: comments)
-            }
         }
     }
 
@@ -281,7 +276,7 @@ private struct PinnedCommentView: View {
 
 // MARK: - Writing a comment
 
-private struct SongCommentSheet: View {
+struct SongCommentSheet: View {
     let composer: SongCommentsViewModel.Composer
     let comments: SongCommentsViewModel
 
