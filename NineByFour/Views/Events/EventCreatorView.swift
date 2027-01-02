@@ -19,7 +19,6 @@ struct EventCreatorView: View {
                                 .foregroundStyle(Color.Theme.textSecondary)
                             DatePicker("", selection: $viewModel.newDate, displayedComponents: .date)
                                 .datePickerStyle(.compact)
-                                .colorScheme(.dark)
                                 .labelsHidden()
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -77,7 +76,6 @@ struct EventCreatorView: View {
             }
             .navigationTitle("New Event")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancel") { dismiss() }

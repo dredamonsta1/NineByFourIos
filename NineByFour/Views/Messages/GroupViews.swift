@@ -15,7 +15,7 @@ struct GroupRow: View {
         HStack(spacing: 12) {
             Text(String(group.name.prefix(1)).uppercased())
                 .font(.headline)
-                .foregroundStyle(Color.Theme.textBright)
+                .foregroundStyle(Color.Theme.onColor)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Color.Theme.accent))
                 .accessibilityHidden(true)
@@ -258,7 +258,6 @@ struct GroupChatView: View {
         }
         .navigationTitle(viewModel.name ?? route.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button { showDetails = true } label: { Image(systemName: "info.circle") }
@@ -372,7 +371,6 @@ struct NewGroupView: View {
             .background(Color.Theme.bgBase)
             .navigationTitle("New group")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -391,7 +389,6 @@ struct NewGroupView: View {
                 if let id = authManager.currentUser?.id { await viewModel.loadPeople(userId: id) }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }
 
@@ -472,7 +469,6 @@ struct GroupDetailsView: View {
         .disabled(viewModel.isBusy)
         .navigationTitle("Details")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .confirmationDialog("Leave this group?", isPresented: $confirmLeave, titleVisibility: .visible) {
             Button("Leave group", role: .destructive) {
                 Task {
@@ -532,7 +528,6 @@ struct AddPeopleView: View {
                 do { people = try await loadMutuals(userId: id) } catch { failed = true }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }
 
@@ -622,7 +617,6 @@ struct SharePickerView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     private func pick(_ type: String, _ id: Int) {

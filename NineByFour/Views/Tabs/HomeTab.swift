@@ -108,7 +108,6 @@ struct HomeTab: View {
             .navigationTitle("Home")
             .navigationBarTitleDisplayMode(.inline)
             .brandedNavBar()
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .sheet(item: Binding(
                 get: { selectedArtistId.map { SheetItem(id: $0) } },
                 set: { selectedArtistId = $0?.id }

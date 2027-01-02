@@ -53,7 +53,6 @@ struct BarsListView: View {
         }
         .navigationTitle("#bars")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .navigationDestination(item: $openSong) { route in
             LyricsView(trackId: route.trackId)
         }

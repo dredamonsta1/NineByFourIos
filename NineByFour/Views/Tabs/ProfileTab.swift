@@ -7,6 +7,7 @@ struct ProfileTab: View {
     @State private var showFollowers = false
     @State private var showDeleteAccount = false
     @State private var showBlockedUsers = false
+    @AppStorage(ThemeChoice.storageKey) private var themeChoice = ThemeChoice.system.rawValue
     @State private var showFollowing = false
     @State private var searchDebounce: Task<Void, Never>?
 
@@ -208,6 +209,20 @@ struct ProfileTab: View {
                             }
 
                             // Logout button
+                            // Story 68: System follows the phone; Light / Dark override it.
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Appearance")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.Theme.textSecondary)
+                                Picker("Appearance", selection: $themeChoice) {
+                                    ForEach(ThemeChoice.allCases) { choice in
+                                        Text(choice.label).tag(choice.rawValue)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                            }
+                            .padding(.top, 8)
+
                             Button {
                                 authManager.logout()
                             } label: {
@@ -261,7 +276,6 @@ struct ProfileTab: View {
             }
             .navigationTitle("Profile")
             .brandedNavBar()
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .sheet(isPresented: $showBlockedUsers) {
                 BlockedUsersView()
             }
@@ -342,7 +356,6 @@ private struct FollowListSheet: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .navigationDestination(item: $activeConversation) { conversation in
                 ChatView(conversation: conversation)
             }

@@ -85,7 +85,6 @@ struct ChatView: View {
         }
         .navigationTitle(conversation.otherUsername ?? "Chat")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .task {
             await viewModel.loadMessages(conversationId: conversation.conversationId)
             await viewModel.markAsRead(conversationId: conversation.conversationId)

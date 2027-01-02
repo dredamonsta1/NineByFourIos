@@ -26,7 +26,6 @@ struct PromptView: View {
         }
         .navigationTitle("Bar of the week")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .navigationDestination(item: $lyricsRoute) { route in
             LyricsView(trackId: route.trackId)
         }

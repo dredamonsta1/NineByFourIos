@@ -7,6 +7,7 @@ struct StanboxApp: App {
     @State private var audioPlayer = AudioPlayer()
     @State private var router = Router()
     @State private var pendingInvite = PendingInvite()
+    @AppStorage(ThemeChoice.storageKey) private var themeChoice = ThemeChoice.system.rawValue
 
     var body: some Scene {
         WindowGroup {
@@ -15,7 +16,7 @@ struct StanboxApp: App {
                 .environment(audioPlayer)
                 .environment(router)
                 .environment(pendingInvite)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(ThemeChoice(stored: themeChoice).colorScheme)
                 // Universal links (onstanbox.com/i/CODE) arrive here too.
                 .onOpenURL { url in
                     pendingInvite.handle(url, signedIn: authManager.isAuthenticated)

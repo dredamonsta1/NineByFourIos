@@ -68,7 +68,7 @@ private struct NewReleaseTile: View {
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
                                 .background(Capsule().fill(Color.Theme.accent))
-                                .foregroundStyle(Color.Theme.textBright)
+                                .foregroundStyle(Color.Theme.onColor)
                                 .padding(5)
                         }
                     }

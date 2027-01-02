@@ -391,7 +391,7 @@ private struct StageTile: View {
                 Text(person.role).font(.caption2)
                 if handUp { Image(systemName: "hand.raised.fill").font(.caption2) }
             }
-            .foregroundStyle(Color.Theme.textBright)
+            .foregroundStyle(Color.Theme.onColor)
             .padding(6)
             .background(.black.opacity(0.45))
             .clipShape(RoundedRectangle(cornerRadius: 6))

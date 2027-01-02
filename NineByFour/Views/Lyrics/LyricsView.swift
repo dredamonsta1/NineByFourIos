@@ -26,7 +26,6 @@ struct LyricsView: View {
         }
         .navigationTitle("Lyrics")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .task { await viewModel.load(trackId: trackId) }
     }
 
@@ -136,7 +135,7 @@ struct LyricsView: View {
                         .font(.caption2.bold())
                         .padding(.horizontal, 6)
                         .background(Capsule().fill(Color.Theme.accent))
-                        .foregroundStyle(Color.Theme.textBright)
+                        .foregroundStyle(Color.Theme.onColor)
                 }
             }
             .padding(.vertical, 3)

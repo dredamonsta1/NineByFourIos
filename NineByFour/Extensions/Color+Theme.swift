@@ -11,41 +11,55 @@ extension Color {
         )
     }
 
+    /// A colour with a dark and a light value, picked by the trait the view
+    /// is drawn in, so System / Light / Dark (ThemeChoice) recolours the app.
+    init(dark: UInt, light: UInt) {
+        self.init(uiColor: UIColor { traits in
+            UIColor(Color(hex: traits.userInterfaceStyle == .light ? light : dark))
+        })
+    }
+
+    /// Light mode (Story 68) uses the web's palette A: raspberry replaces
+    /// chartreuse as the contrast colour and deep teal is the accent.
     enum Theme {
         // Backgrounds
-        static let bgBase = Color(hex: 0x0A1420)
-        static let bgSurface = Color(hex: 0x0F1A2A)
-        static let bgCard = Color(hex: 0x142030)
-        static let bgCardElevated = Color(hex: 0x1E3450)
-        static let bgInput = Color(hex: 0x080F1A)
+        static let bgBase = Color(dark: 0x0A1420, light: 0xF6F7F9)
+        static let bgSurface = Color(dark: 0x0F1A2A, light: 0xFFFFFF)
+        static let bgCard = Color(dark: 0x142030, light: 0xFFFFFF)
+        static let bgCardElevated = Color(dark: 0x1E3450, light: 0xFFFFFF)
+        static let bgInput = Color(dark: 0x080F1A, light: 0xEEF1F5)
 
         // Accent
-        static let accent = Color(hex: 0x0077B6)
-        static let accentLight = Color(hex: 0x00B4D8)
+        static let accent = Color(dark: 0x0077B6, light: 0x0E5E5E)
+        static let accentLight = Color(dark: 0x00B4D8, light: 0x137878)
 
-        /// Brand contrast — electric chartreuse. Shipped to web 2026-07-10 and
-        /// never crossed to iOS, which is most of why the app reads as bland:
-        /// every CTA rendered in the same cyan as an ordinary link.
+        /// Brand contrast: electric chartreuse in dark, raspberry in light
+        /// (chartreuse can't be read on white).
         ///
         /// Reserved, per the web rule: primary CTAs, rank #1, "New" chips.
         /// NOT links, selected states, tab tint or badges — spending it on
         /// navigation is what the rule deliberately avoids, because the colour
         /// only signals "act" if it is not also signalling "you are here".
         ///
-        /// It is LIGHT. Text on it must be bgBase, never white.
-        static let contrast = Color(hex: 0xD6FF3D)
+        /// Text on it must be bgBase, never white: navy on chartreuse in dark,
+        /// near-white on raspberry in light.
+        static let contrast = Color(dark: 0xD6FF3D, light: 0xD6246E)
 
         // Text
-        static let textBright = Color.white
-        static let textPrimary = Color(hex: 0xE0E6ED)
-        static let textSecondary = Color(hex: 0x8899AA)
+        static let textBright = Color(dark: 0xFFFFFF, light: 0x0A1420)
+        static let textPrimary = Color(dark: 0xE0E6ED, light: 0x14202E)
+        static let textSecondary = Color(dark: 0x8899AA, light: 0x5B6B7C)
+
+        /// White in both modes: text on a solid accent/hot fill, or on a dark
+        /// strip over a photo or video. textBright turns dark in light mode.
+        static let onColor = Color.white
 
         // Semantic
-        static let hot = Color(hex: 0xFF4D4D)
-        static let success = Color(hex: 0x00E676)
-        static let error = Color(hex: 0xFF6B6B)
+        static let hot = Color(dark: 0xFF4D4D, light: 0xD93636)
+        static let success = Color(dark: 0x00E676, light: 0x0F7E45)
+        static let error = Color(dark: 0xFF6B6B, light: 0xC62828)
 
         // Border
-        static let borderDefault = Color(hex: 0x1E3450)
+        static let borderDefault = Color(dark: 0x1E3450, light: 0xE2E6EC)
     }
 }

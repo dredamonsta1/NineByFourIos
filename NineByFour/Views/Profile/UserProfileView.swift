@@ -127,7 +127,6 @@ struct UserProfileView: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 // Guideline 1.2 expects report and block to be reachable from
                 // the person as well as from individual content — someone who
