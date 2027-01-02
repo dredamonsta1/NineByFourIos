@@ -10,7 +10,7 @@ struct NotificationBell: View {
                 if let badge {
                     Text(badge)
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color.Theme.textBright)
+                        .foregroundStyle(Color.Theme.onColor)
                         .padding(.horizontal, 4)
                         .frame(minWidth: 16, minHeight: 16)
                         .background(Capsule().fill(Color.Theme.hot))
@@ -80,7 +80,6 @@ struct NotificationsView: View {
         .task { await PushManager.shared.askIfNeeded() }
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .navigationDestination(item: $promptRoute) { PromptView(promptId: $0.id) }
         .sheet(item: Binding(
             get: { profileUserId.map { NotificationProfileItem(userId: $0) } },

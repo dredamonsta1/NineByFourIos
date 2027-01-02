@@ -47,7 +47,6 @@ struct MessagesTab: View {
             }
             .navigationTitle("Messages")
             .brandedNavBar()
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 if authManager.isAuthenticated && section == .groups {
                     ToolbarItem(placement: .navigationBarTrailing) {

@@ -73,7 +73,6 @@ struct BlockedUsersView: View {
             }
             .navigationTitle("Blocked")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }

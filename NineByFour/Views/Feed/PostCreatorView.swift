@@ -61,7 +61,6 @@ struct PostCreatorView: View {
             }
             .navigationTitle("New Post")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .onDisappear { discardVideo() }
             .fullScreenCover(isPresented: $showCamera) {
                 CameraRecorder(

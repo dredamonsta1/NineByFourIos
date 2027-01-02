@@ -52,7 +52,6 @@ struct ImagePickerView: View {
             }
             .navigationTitle("Profile Photo")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancel") { dismiss() }
