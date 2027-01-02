@@ -21,6 +21,13 @@ func groupErrorText(_ error: Error, _ fallback: String) -> String {
     }
 }
 
+/// A refusal with a message to show as is.
+nonisolated struct GroupTrackError: LocalizedError, Equatable {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
 /// One group's chat: new messages every 5 seconds while it's open.
 @Observable
 final class GroupChatViewModel {
@@ -121,6 +128,113 @@ final class GroupChatViewModel {
             sendError = groupErrorText(error, "Couldn't share that. Try again.")
             return false
         }
+    }
+
+    // MARK: Tracks (Story 67)
+
+    /// Your track in this group (one per artist): what a new upload replaces.
+    func myTrack(userId: Int?) -> GroupMessage? {
+        messages.last { $0.isTrack && $0.senderId == userId && $0.track != nil }
+    }
+
+    /// Uploads `data` privately to Cloudinary and shares it as `title`,
+    /// replacing your earlier track here. Throws an error whose
+    /// `localizedDescription` can be shown as is.
+    @MainActor
+    func shareTrack(data: Data, fileName: String, title: String) async throws {
+        if let problem = GroupTrackLimits.problem(fileName: fileName, bytes: data.count) {
+            throw GroupTrackError(problem)
+        }
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { throw GroupTrackError("Give the track a title.") }
+
+        let signed: GroupTrackSignature
+        do {
+            signed = try await APIClient.shared.request(endpoint: .groupTrackSignature(id: groupId), body: EmptyBody())
+        } catch {
+            throw GroupTrackError(groupErrorText(error, "Couldn't start the upload."))
+        }
+        let uploaded = try await Self.uploadToCloudinary(signed, data: data, fileName: fileName)
+        let result: ShareGroupTrackResponse
+        do {
+            result = try await APIClient.shared.request(
+                endpoint: .shareGroupTrack(id: groupId),
+                body: ShareGroupTrackBody(publicId: uploaded.publicId, title: title)
+            )
+        } catch {
+            throw GroupTrackError(groupErrorText(error, "Couldn't share the track."))
+        }
+        messages = messages.filter { $0.id != result.replacedMessageId && $0.id != result.message.id } + [result.message]
+        lastReadId = max(lastReadId, result.message.id)
+    }
+
+    /// Straight to Cloudinary, never through APIClient: that would send the
+    /// StanBox login token to another site.
+    nonisolated static func uploadToCloudinary(_ signed: GroupTrackSignature, data: Data, fileName: String) async throws -> CloudinaryUpload {
+        guard let url = URL(string: signed.uploadUrl) else { throw GroupTrackError("Couldn't start the upload.") }
+        var form = MultipartFormData()
+        for (name, value) in [
+            ("api_key", signed.apiKey), ("timestamp", String(signed.timestamp)), ("signature", signed.signature),
+            ("folder", signed.folder), ("public_id", signed.publicId), ("allowed_formats", signed.allowedFormats),
+            ("type", signed.type),
+        ] { form.addField(named: name, value: value) }
+        form.addFile(named: "file", fileName: fileName, mimeType: GroupTrackLimits.mimeType(fileName: fileName), data: data)
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
+        let body = form.finalize()
+        let (reply, response): (Data, URLResponse)
+        do {
+            (reply, response) = try await URLSession.shared.upload(for: request, from: body)
+        } catch {
+            throw GroupTrackError("The upload didn't go through. Check your connection and try again.")
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status), let uploaded = try? JSONDecoder().decode(CloudinaryUpload.self, from: reply) else {
+            throw GroupTrackError("The upload didn't go through (\(status)). Try again.")
+        }
+        return uploaded
+    }
+
+    /// Takes your track in this group down.
+    @MainActor
+    func takeDownTrack() async throws {
+        do {
+            let r: RemoveGroupTrackResponse = try await APIClient.shared.request(endpoint: .removeGroupTrack(id: groupId))
+            messages.removeAll { $0.id == r.removedMessageId }
+        } catch {
+            throw GroupTrackError(groupErrorText(error, "Couldn't take it down."))
+        }
+    }
+
+    /// The player's id for a group track.
+    static func playerId(messageId: Int) -> String { "group-track-\(messageId)" }
+
+    /// A player track for a group track: a members-only signed link, fetched
+    /// again if it's about to run out. No comment anchor: it's private to the group.
+    @MainActor
+    func nowPlaying(_ message: GroupMessage) async throws -> NowPlayingTrack {
+        guard let track = message.track else { throw GroupTrackError("This track was taken down.") }
+        let groupId = groupId
+        let fetch: @Sendable () async throws -> GroupTrackStream = {
+            try await APIClient.shared.request(endpoint: .groupTrackStream(groupId: groupId, messageId: message.id))
+        }
+        let link: GroupTrackStream
+        do { link = try await fetch() } catch { throw GroupTrackError(groupErrorText(error, "Couldn't play this track.")) }
+        guard let url = URL(string: link.url) else { throw GroupTrackError("Couldn't play this track.") }
+        return NowPlayingTrack(
+            id: Self.playerId(messageId: message.id),
+            title: track.title,
+            subtitle: track.artistName,
+            artworkUrl: track.artistImage,
+            audioUrl: url,
+            audioUrlExpiresAt: link.expiresAt.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+            refreshAudioUrl: {
+                let fresh = try await fetch()
+                guard let u = URL(string: fresh.url) else { throw APIError.invalidResponse }
+                return u
+            }
+        )
     }
 
     @MainActor
