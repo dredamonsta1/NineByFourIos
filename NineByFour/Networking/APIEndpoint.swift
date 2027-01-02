@@ -101,6 +101,11 @@ nonisolated enum APIEndpoint: Sendable {
     case groupMessages(id: Int)
     case sendGroupMessage(id: Int)
     case markGroupRead(id: Int)
+    // A verified artist's own track in a group (Story 67)
+    case groupTrackSignature(id: Int)
+    case shareGroupTrack(id: Int)
+    case removeGroupTrack(id: Int)
+    case groupTrackStream(groupId: Int, messageId: Int)
 
     // Timestamped song comments (the PlayerBar comment button)
     case createSongComment
@@ -251,6 +256,9 @@ nonisolated enum APIEndpoint: Sendable {
         case .muteGroup(let id): return "/groups/\(id)/mute"
         case .groupMessages(let id), .sendGroupMessage(let id): return "/groups/\(id)/messages"
         case .markGroupRead(let id): return "/groups/\(id)/read"
+        case .groupTrackSignature(let id): return "/groups/\(id)/track/signature"
+        case .shareGroupTrack(let id), .removeGroupTrack(let id): return "/groups/\(id)/track"
+        case .groupTrackStream(let groupId, let messageId): return "/groups/\(groupId)/messages/\(messageId)/stream"
         case .createSongComment: return "/song-comments"
         case .songCommentsForPost(let id): return "/song-comments/post/\(id)"
         case .songCommentsForAlbum(let id): return "/song-comments/album/\(id)"
@@ -365,8 +373,12 @@ nonisolated enum APIEndpoint: Sendable {
              .roomToken, .createRoom, .promoteInRoom, .demoteInRoom, .endRoom,
              .annotateLine, .voteAnnotation, .createSongComment, .triviaAnswer,
              .rsvpEvent, .markNotificationsRead, .registerPushDevice,
-             .createGroup, .addGroupMembers, .sendGroupMessage, .markGroupRead:
+             .createGroup, .addGroupMembers, .sendGroupMessage, .markGroupRead,
+             .groupTrackSignature:
             return .POST
+
+        case .shareGroupTrack:
+            return .PUT
 
         case .markConversationRead, .musicPersonalityVisibility, .decideRsvp,
              .renameGroup, .muteGroup:
@@ -376,7 +388,7 @@ nonisolated enum APIEndpoint: Sendable {
              .removeFromProfileList, .unfollow,
              .deleteEvent, .deleteAccount, .unblockUser,
              .unvoteAnnotation, .deleteAnnotation, .cancelRsvp, .removePushDevice,
-             .removeGroupMember:
+             .removeGroupMember, .removeGroupTrack:
             return .DELETE
 
         default:

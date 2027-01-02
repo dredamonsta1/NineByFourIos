@@ -11,6 +11,11 @@ struct User: Codable, Identifiable, Sendable {
     var musicPersonalityTitle: String?
     var musicPersonalityDesc: String?
     var musicPersonalityPublic: Bool?
+    /// Set for verified artists (a claimed artist page). They can share
+    /// their own track in a group chat (Story 67).
+    var artistId: Int?
+
+    var isVerifiedArtist: Bool { artistId != nil }
 
     /// True once a personality has been generated.
     var hasPersonality: Bool {
@@ -27,6 +32,7 @@ struct User: Codable, Identifiable, Sendable {
         case musicPersonalityTitle = "music_personality_title"
         case musicPersonalityDesc = "music_personality_desc"
         case musicPersonalityPublic = "music_personality_public"
+        case artistId = "artist_id"
     }
 
     init(
@@ -37,7 +43,8 @@ struct User: Codable, Identifiable, Sendable {
         profileImage: String? = nil,
         musicPersonalityTitle: String? = nil,
         musicPersonalityDesc: String? = nil,
-        musicPersonalityPublic: Bool? = nil
+        musicPersonalityPublic: Bool? = nil,
+        artistId: Int? = nil
     ) {
         self.id = id
         self.username = username
@@ -47,6 +54,7 @@ struct User: Codable, Identifiable, Sendable {
         self.musicPersonalityTitle = musicPersonalityTitle
         self.musicPersonalityDesc = musicPersonalityDesc
         self.musicPersonalityPublic = musicPersonalityPublic
+        self.artistId = artistId
     }
 
     init(from decoder: Decoder) throws {
@@ -64,6 +72,7 @@ struct User: Codable, Identifiable, Sendable {
         self.musicPersonalityTitle = try container.decodeIfPresent(String.self, forKey: .musicPersonalityTitle)
         self.musicPersonalityDesc = try container.decodeIfPresent(String.self, forKey: .musicPersonalityDesc)
         self.musicPersonalityPublic = try container.decodeIfPresent(Bool.self, forKey: .musicPersonalityPublic)
+        self.artistId = try container.decodeIfPresent(Int.self, forKey: .artistId)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -76,6 +85,7 @@ struct User: Codable, Identifiable, Sendable {
         try container.encodeIfPresent(musicPersonalityTitle, forKey: .musicPersonalityTitle)
         try container.encodeIfPresent(musicPersonalityDesc, forKey: .musicPersonalityDesc)
         try container.encodeIfPresent(musicPersonalityPublic, forKey: .musicPersonalityPublic)
+        try container.encodeIfPresent(artistId, forKey: .artistId)
     }
 }
 

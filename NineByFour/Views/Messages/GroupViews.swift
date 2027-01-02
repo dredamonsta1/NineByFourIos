@@ -107,6 +107,13 @@ struct GroupMessageRow: View {
     let message: GroupMessage
     let isSent: Bool
     var onOpenArtist: (Int) -> Void
+    /// A player track for this message's track (Story 67).
+    var onPlayTrack: (GroupMessage) async throws -> NowPlayingTrack = { _ in throw GroupTrackError("Couldn't play this track.") }
+    /// Set on your own track.
+    var onTakeDown: (() async throws -> Void)?
+    /// Report and Block, on other people's messages.
+    var onReport: ((GroupMessage) -> Void)?
+    var onBlock: ((GroupMessage) -> Void)?
 
     var body: some View {
         if message.isSystem {
@@ -126,7 +133,13 @@ struct GroupMessageRow: View {
                                 .font(.caption.bold())
                                 .foregroundStyle(Color.Theme.accentLight)
                         }
-                        if !message.content.isEmpty {
+                        if message.isTrack, let track = message.track {
+                            GroupTrackCard(
+                                message: message, track: track, isSent: isSent,
+                                onPlay: { try await onPlayTrack(message) },
+                                onTakeDown: isSent ? onTakeDown : nil
+                            )
+                        } else if !message.content.isEmpty {
                             Text(message.content)
                                 .font(.body)
                                 .foregroundStyle(isSent ? .white : Color.Theme.textPrimary)
@@ -140,6 +153,16 @@ struct GroupMessageRow: View {
                     .padding(.vertical, 10)
                     .background(isSent ? Color.Theme.accent : Color.Theme.bgCardElevated)
                     .cornerRadius(16)
+                    .contextMenu {
+                        if !isSent, message.senderId != nil, let onReport, let onBlock {
+                            Button { onReport(message) } label: {
+                                Label(message.isTrack ? "Report track" : "Report message", systemImage: "flag")
+                            }
+                            Button(role: .destructive) { onBlock(message) } label: {
+                                Label("Block \(message.senderUsername ?? "them")", systemImage: "hand.raised")
+                            }
+                        }
+                    }
 
                     Text(message.createdAt.toDate()?.relativeString() ?? "")
                         .font(.caption2)
@@ -161,6 +184,9 @@ struct GroupChatView: View {
     @State private var viewModel: GroupChatViewModel
     @State private var showDetails = false
     @State private var showShare = false
+    @State private var showTrackUpload = false
+    @State private var reporting: GroupMessage?
+    @State private var blocking: GroupMessage?
     @State private var artistId: Int?
 
     init(route: GroupRoute, onLeft: @escaping () -> Void = {}, onRead: @escaping () -> Void = {}) {
@@ -196,7 +222,11 @@ struct GroupChatView: View {
                                     GroupMessageRow(
                                         message: m,
                                         isSent: m.senderId == authManager.currentUser?.id,
-                                        onOpenArtist: { artistId = $0 }
+                                        onOpenArtist: { artistId = $0 },
+                                        onPlayTrack: { try await viewModel.nowPlaying($0) },
+                                        onTakeDown: { try await viewModel.takeDownTrack() },
+                                        onReport: { reporting = $0 },
+                                        onBlock: { blocking = $0 }
                                     )
                                     .id(m.id)
                                 }
@@ -265,7 +295,37 @@ struct GroupChatView: View {
             }
         }
         .sheet(isPresented: $showShare) {
-            SharePickerView { type, id in await viewModel.share(type: type, id: id) }
+            SharePickerView(
+                onPick: { type, id in await viewModel.share(type: type, id: id) },
+                ownTrackTitle: viewModel.myTrack(userId: authManager.currentUser?.id)?.track?.title,
+                onOwnTrack: authManager.currentUser?.isVerifiedArtist == true ? { showTrackUpload = true } : nil
+            )
+        }
+        .sheet(isPresented: $showTrackUpload) {
+            TrackUploadView(current: viewModel.myTrack(userId: authManager.currentUser?.id)?.track?.title) { data, name, title in
+                try await viewModel.shareTrack(data: data, fileName: name, title: title)
+            }
+        }
+        .sheet(item: $reporting) { m in
+            ReportSheet(targetType: "group_message", targetId: m.id, reportedUserId: m.senderId,
+                        preview: m.track?.title ?? m.content)
+        }
+        .confirmationDialog(
+            "Block \(blocking?.senderUsername ?? "this user")?",
+            isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Block", role: .destructive) {
+                guard let id = blocking?.senderId else { return }
+                Task {
+                    try? await APIClient.shared.requestVoid(endpoint: .blockUser(userId: id))
+                    // Their messages are hidden from now on; reload so they go at once.
+                    viewModel.messages = []
+                    await viewModel.loadLatest()
+                }
+            }
+        } message: {
+            Text("You won't see each other's messages in groups you share.")
         }
         .navigationDestination(isPresented: $showDetails) {
             GroupDetailsView(groupId: route.id, onLeft: onLeft)
@@ -537,6 +597,10 @@ struct AddPeopleView: View {
 struct SharePickerView: View {
     /// Sends ("album" | "artist", id); true when it went, which closes the sheet.
     var onPick: (String, Int) async -> Bool
+    /// Verified artists only (Story 67): the title of their track here, if any.
+    var ownTrackTitle: String? = nil
+    /// Set for verified artists: opens the upload form for their own track.
+    var onOwnTrack: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel = SharePickerViewModel()
     @State private var sending = false
@@ -577,6 +641,18 @@ struct SharePickerView: View {
                         }
                     }
                 } else {
+                    if let onOwnTrack, viewModel.query.isEmpty {
+                        Section {
+                            Button {
+                                dismiss()
+                                onOwnTrack()
+                            } label: {
+                                Label(ownTrackTitle.map { "Replace your track “\($0)”" } ?? "Share your own track",
+                                      systemImage: "waveform.badge.plus")
+                                    .foregroundStyle(Color.Theme.contrast)
+                            }
+                        }
+                    }
                     if viewModel.searchFailed {
                         Text("Search didn't work. Try again.").foregroundStyle(Color.Theme.error)
                     } else if !viewModel.isSearching,

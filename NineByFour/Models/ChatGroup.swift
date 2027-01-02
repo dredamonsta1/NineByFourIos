@@ -108,14 +108,17 @@ struct GroupMessage: Codable, Identifiable, Hashable, Sendable {
     let kind: String
     let content: String
     var share: ShareCard?
+    /// An artist's own track (Story 67), on messages of kind "audio".
+    var track: GroupTrack?
     let createdAt: String
     var senderUsername: String?
     var senderImage: String?
 
     var isSystem: Bool { kind == "system" }
+    var isTrack: Bool { kind == "audio" }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, content, share
+        case id, kind, content, share, track
         case senderId = "sender_id"
         case createdAt = "created_at"
         case senderUsername = "sender_username"
@@ -187,3 +190,119 @@ struct SendGroupMessageBody: Encodable {
 
 /// POST with no fields; encodes as {}.
 struct EmptyBody: Encodable {}
+
+// MARK: - Tracks (Story 67)
+
+/// A verified artist's own track in a group. Private to the group: members
+/// play it through a signed link from /groups/:id/messages/:messageId/stream.
+struct GroupTrack: Codable, Hashable, Sendable {
+    let title: String
+    var durationSeconds: Int?
+    let artistId: Int
+    let artistName: String
+    var artistImage: String?
+
+    /// 201 -> "3:21".
+    var durationText: String? {
+        guard let s = durationSeconds, s > 0 else { return nil }
+        return "\(s / 60):\(String(format: "%02d", s % 60))"
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case title
+        case durationSeconds = "duration_seconds"
+        case artistId = "artist_id"
+        case artistName = "artist_name"
+        case artistImage = "artist_image"
+    }
+}
+
+nonisolated enum GroupTrackLimits {
+    static let extensions = ["mp3", "m4a", "wav", "aac"]
+    static let maxBytes = 50 * 1024 * 1024
+    static let titleMax = 120
+
+    /// Why this file can't be shared, or nil if it can be tried. The server
+    /// checks again (and the 15-minute limit) after the upload.
+    static func problem(fileName: String, bytes: Int) -> String? {
+        let ext = (fileName as NSString).pathExtension.lowercased()
+        if !extensions.contains(ext) { return "The track must be an MP3, M4A, WAV or AAC file." }
+        if bytes > maxBytes { return "The track must be 50 MB or smaller." }
+        return nil
+    }
+
+    /// "Late_Night (demo).mp3" -> "Late Night (demo)".
+    static func title(fromFileName name: String) -> String {
+        let base = (name as NSString).deletingPathExtension.replacingOccurrences(of: "_", with: " ")
+        return String(base.trimmingCharacters(in: .whitespaces).prefix(titleMax))
+    }
+
+    static func mimeType(fileName: String) -> String {
+        switch (fileName as NSString).pathExtension.lowercased() {
+        case "mp3": return "audio/mpeg"
+        case "m4a": return "audio/mp4"
+        case "wav": return "audio/wav"
+        case "aac": return "audio/aac"
+        default: return "application/octet-stream"
+        }
+    }
+}
+
+/// POST /groups/:id/track/signature: params for one private upload.
+nonisolated struct GroupTrackSignature: Decodable, Sendable {
+    let uploadUrl: String
+    let apiKey: String
+    let signature: String
+    let timestamp: Int
+    let folder: String
+    let publicId: String
+    let type: String
+    let allowedFormats: String
+
+    enum CodingKeys: String, CodingKey {
+        case uploadUrl = "upload_url"
+        case apiKey = "api_key"
+        case signature, timestamp, folder, type
+        case publicId = "public_id"
+        case allowedFormats = "allowed_formats"
+    }
+}
+
+/// Cloudinary's answer to an upload: only the id matters.
+nonisolated struct CloudinaryUpload: Decodable, Sendable {
+    let publicId: String
+    enum CodingKeys: String, CodingKey { case publicId = "public_id" }
+}
+
+struct ShareGroupTrackBody: Encodable {
+    let publicId: String
+    let title: String
+    enum CodingKeys: String, CodingKey {
+        case publicId = "public_id"
+        case title
+    }
+}
+
+struct ShareGroupTrackResponse: Decodable, Sendable {
+    let message: GroupMessage
+    let replacedMessageId: Int?
+    enum CodingKeys: String, CodingKey {
+        case message
+        case replacedMessageId = "replaced_message_id"
+    }
+}
+
+struct RemoveGroupTrackResponse: Decodable, Sendable {
+    let removedMessageId: Int
+    enum CodingKeys: String, CodingKey { case removedMessageId = "removed_message_id" }
+}
+
+/// GET /groups/:id/messages/:messageId/stream
+nonisolated struct GroupTrackStream: Decodable, Sendable {
+    let url: String
+    let expiresAt: Int?
+    enum CodingKeys: String, CodingKey {
+        case url
+        case expiresAt = "expires_at"
+    }
+}
